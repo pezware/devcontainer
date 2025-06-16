@@ -9,8 +9,6 @@ A comprehensive DevOps development environment in a container with all essential
 - **Terraform** - Infrastructure as Code
 - **kubectl** - Kubernetes CLI
 - **Helm** - Kubernetes package manager
-- **k9s** - Kubernetes cluster management
-- **stern** - Multi-pod log tailing
 
 ### Cloud CLIs
 - **AWS CLI v2** - Amazon Web Services
@@ -198,7 +196,7 @@ kctx production
 
 # Check cluster
 kubectl get nodes
-k9s  # Interactive cluster management
+kubectl get pods -A
 ```
 
 ### Multi-Cloud Development

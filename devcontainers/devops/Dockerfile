@@ -136,17 +136,8 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | d
     && apt-get install -y gh \
     && rm -rf /var/lib/apt/lists/*
 
-# Install additional K8s tools
-RUN curl -sS https://webinstall.dev/k9s | bash \
-    && mv ~/.local/bin/k9s /usr/local/bin/ \
-    && curl -L https://github.com/wercker/stern/releases/latest/download/stern_linux_$(dpkg --print-architecture) -o /usr/local/bin/stern \
-    && chmod +x /usr/local/bin/stern
-
-# Install Neovim (latest)
-RUN curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux64.tar.gz \
-    && tar -C /opt -xzf nvim-linux64.tar.gz \
-    && ln -s /opt/nvim-linux64/bin/nvim /usr/local/bin/nvim \
-    && rm nvim-linux64.tar.gz
+# Install Neovim from apt (stable version)
+RUN apt-get update && apt-get install -y neovim && rm -rf /var/lib/apt/lists/*
 
 # Install uv (fast Python package manager)
 USER $USERNAME
