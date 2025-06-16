@@ -61,13 +61,21 @@ RUN apt-get update && apt-get install -y \
     procps \
     && rm -rf /var/lib/apt/lists/*
 
-# Create user (handle existing GID/UID)
+# Create user (handle existing GID/UID conflicts)
 RUN set -e; \
+    # Check if UID 1000 exists and get available UID
+    if id -u 1000 > /dev/null 2>&1; then \
+        ACTUAL_UID=$(awk -F: 'BEGIN{uid=1001} {if($3>=uid && $3<60000) uid=$3+1} END{print uid}' /etc/passwd); \
+    else \
+        ACTUAL_UID=$USER_UID; \
+    fi; \
+    # Create group if it doesn't exist
     if ! getent group $USER_GID > /dev/null 2>&1; then \
         groupadd --gid $USER_GID $USERNAME; \
     fi; \
+    # Create user with available UID
     if ! id -u $USERNAME > /dev/null 2>&1; then \
-        useradd --uid $USER_UID --gid $USER_GID -m $USERNAME; \
+        useradd --uid $ACTUAL_UID --gid $USER_GID -m $USERNAME; \
         echo "$USERNAME:$USERNAME" | chpasswd; \
     fi; \
     usermod -aG sudo $USERNAME || true; \
