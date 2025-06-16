@@ -4,7 +4,6 @@ Universal Bootstrap Script for Dev Container Environment
 Auto-detects platform and runs appropriate setup script
 """
 
-import os
 import sys
 import platform
 import subprocess
@@ -44,21 +43,20 @@ def log_error(message: str):
 def detect_platform():
     """Detect the current platform"""
     system = platform.system().lower()
-    
+
     if system == "darwin":
         return "macos"
-    elif system == "linux":
+    if system == "linux":
         return "linux"
-    elif system == "windows":
+    if system == "windows":
         return "windows"
-    else:
-        return "unknown"
+    return "unknown"
 
 
 def check_prerequisites():
     """Check basic prerequisites"""
     log_info("Checking prerequisites...")
-    
+
     # Check if we have internet connectivity
     try:
         import urllib.request
@@ -67,7 +65,7 @@ def check_prerequisites():
     except Exception:
         log_warning("Internet connectivity check failed")
         return False
-    
+
     return True
 
 
@@ -75,7 +73,7 @@ def run_platform_script(platform_name: str, script_args: list = None):
     """Run the platform-specific setup script"""
     script_dir = Path(__file__).parent
     script_args = script_args or []
-    
+
     if platform_name == "macos":
         script_path = script_dir / "setup-macos.sh"
         cmd = ["bash", str(script_path)] + script_args
@@ -95,11 +93,11 @@ def run_platform_script(platform_name: str, script_args: list = None):
     else:
         log_error(f"Unsupported platform: {platform_name}")
         return False
-    
+
     if not script_path.exists():
         log_error(f"Setup script not found: {script_path}")
         return False
-    
+
     log_info(f"Running {platform_name} setup script...")
     try:
         result = subprocess.run(cmd, check=True)
@@ -115,17 +113,17 @@ def run_platform_script(platform_name: str, script_args: list = None):
 def check_devcontainer_readiness():
     """Check if the system is ready for Dev Containers"""
     log_info("Checking Dev Container readiness...")
-    
+
     checks = {
         "container_runtime": False,
         "vscode": False,
         "devcontainer_extension": False
     }
-    
+
     # Check container runtime
     for runtime in ["docker", "podman", "orb"]:
         try:
-            result = subprocess.run([runtime, "--version"], 
+            result = subprocess.run([runtime, "--version"],
                                   capture_output=True, check=True)
             log_success(f"Container runtime found: {runtime}")
             checks["container_runtime"] = True
@@ -133,18 +131,28 @@ def check_devcontainer_readiness():
         except (subprocess.CalledProcessError, FileNotFoundError):
             continue
     
+    # Also check for minikube (as it can use various drivers)
+    if not checks["container_runtime"]:
+        try:
+            result = subprocess.run(["minikube", "version"],
+                                  capture_output=True, check=True)
+            log_warning("Minikube found but no container runtime detected")
+            log_info("Install Docker or Podman for minikube to work properly")
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            pass
+
     if not checks["container_runtime"]:
         log_warning("No container runtime found")
-    
+
     # Check VS Code
     try:
-        result = subprocess.run(["code", "--version"], 
+        result = subprocess.run(["code", "--version"],
                               capture_output=True, check=True)
         log_success("VS Code found")
         checks["vscode"] = True
-        
+
         # Check Dev Containers extension
-        result = subprocess.run(["code", "--list-extensions"], 
+        result = subprocess.run(["code", "--list-extensions"],
                               capture_output=True, check=True)
         extensions = result.stdout.decode()
         if "ms-vscode-remote.remote-containers" in extensions:
@@ -154,11 +162,11 @@ def check_devcontainer_readiness():
             log_warning("Dev Containers extension not found")
     except (subprocess.CalledProcessError, FileNotFoundError):
         log_warning("VS Code not found")
-    
+
     # Summary
     ready_count = sum(checks.values())
     total_count = len(checks)
-    
+
     if ready_count == total_count:
         log_success("🎉 System is ready for Dev Containers!")
         return True
@@ -170,7 +178,7 @@ def check_devcontainer_readiness():
 def show_manual_steps(platform_name: str):
     """Show manual installation steps if automatic setup fails"""
     log_info("Manual installation steps:")
-    
+
     if platform_name == "macos":
         print("""
 macOS Manual Setup:
@@ -200,54 +208,54 @@ Windows Manual Setup:
 def main():
     """Main execution function"""
     parser = argparse.ArgumentParser(description="Bootstrap Dev Container Environment")
-    parser.add_argument("--platform", choices=["macos", "linux", "windows"], 
+    parser.add_argument("--platform", choices=["macos", "linux", "windows"],
                        help="Force specific platform (auto-detected if not specified)")
-    parser.add_argument("--check-only", action="store_true", 
+    parser.add_argument("--check-only", action="store_true",
                        help="Only check readiness, don't install anything")
-    parser.add_argument("--skip-wsl", action="store_true", 
+    parser.add_argument("--skip-wsl", action="store_true",
                        help="Skip WSL2 setup on Windows")
-    parser.add_argument("--force", action="store_true", 
+    parser.add_argument("--force", action="store_true",
                        help="Force reinstallation of components")
-    
+
     args = parser.parse_args()
-    
+
     # Platform detection
     platform_name = args.platform or detect_platform()
-    
+
     print("🚀 Dev Container Environment Bootstrap")
     print("=" * 40)
     print(f"Platform: {platform_name}")
     print()
-    
+
     # Check prerequisites
     if not check_prerequisites():
         log_error("Prerequisites check failed")
         sys.exit(1)
-    
+
     # Check-only mode
     if args.check_only:
         if check_devcontainer_readiness():
             sys.exit(0)
         else:
             sys.exit(1)
-    
+
     # Unsupported platform
     if platform_name == "unknown":
         log_error("Unsupported platform detected")
         show_manual_steps("linux")  # Default to Linux instructions
         sys.exit(1)
-    
+
     # Prepare script arguments
     script_args = []
     if args.skip_wsl:
         script_args.append("--skip-wsl")
     if args.force:
         script_args.append("--force")
-    
+
     # Run platform-specific setup
     if run_platform_script(platform_name, script_args):
         log_success("Platform setup completed successfully")
-        
+
         # Final readiness check
         if check_devcontainer_readiness():
             log_success("🎉 Bootstrap complete! Your system is ready for Dev Containers.")
@@ -262,3 +270,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+-n 
+

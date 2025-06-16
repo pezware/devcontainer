@@ -1,0 +1,27 @@
+# Example configuration file
+# Copy this to config.yaml and customize for your environment
+
+# Default GitHub username for SSH key fetching
+# Used when --github-username is not specified
+default_github_username: "YOUR_GITHUB_USERNAME"
+
+# Repository containing the arm_dev_tools_setup.py script
+# Update this if you fork the scripts repository
+tools_setup_repo_url: "https://raw.githubusercontent.com/YOUR_USERNAME/scripts/main/arm_dev_tools_setup.py"
+
+# Default values for VM creation
+defaults:
+  vm:
+    cpus: 2
+    memory: "4G"
+    disk: "20G"
+    image: "ubuntu:22.04"
+    user: "devuser"
+  
+# Security settings
+security:
+  # Which directories to mount in containers (be careful with sensitive data)
+  mount_ssh_keys: true       # Mount ~/.ssh as read-only
+  mount_git_config: true     # Mount ~/.gitconfig as read-only
+  mount_aws_config: false    # Mount ~/.aws (contains credentials)
+  mount_kube_config: false   # Mount ~/.kube (contains cluster access)

@@ -1,35 +1,184 @@
-# Orbstack VM Automation
+# Development Environment Automation
 
-Automated VM provisioning for Orbstack with development tools pre-installed using Python and cloud-init.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](https://github.com/YOUR_USERNAME/devcontainer-automation)
+
+Cross-platform development environment automation with support for multiple container runtimes and Kubernetes distributions.
+
+## 🌟 Features
+
+- **🐳 Multiple Runtime Support**
+  - Orbstack VMs (macOS) - Lightweight VM management with cloud-init
+  - Docker + Minikube - Local Kubernetes for all platforms  
+  - Dev Containers - VS Code integrated development environments
+
+- **🚀 Quick Setup**
+  - One-command bootstrap for your platform
+  - Automated tool installation
+  - Pre-configured development environments
+
+- **🔧 Flexible Configuration**
+  - YAML-based VM profiles
+  - Environment variable support
+  - Customizable tool selection
+
+- **🔒 Security First**
+  - No hardcoded secrets
+  - Configurable mount points
+  - Read-only SSH key mounting
+
+## ⚙️ Configuration
+
+### First-time Setup
+```bash
+# Copy example configuration files
+cp config.example.yaml config.yaml
+cp .env.example .env
+
+# Edit config.yaml and .env with your settings
+# At minimum, set your GitHub username for SSH key fetching
+```
+
+### Environment Variables
+- `DEFAULT_GITHUB_USERNAME` - Your GitHub username for SSH key fetching
+- `TOOLS_REPO_URL` - URL to the tools setup script (if you fork it)
+- `MOUNT_AWS_CONFIG` - Whether to mount AWS config (security consideration)
+- `MOUNT_KUBE_CONFIG` - Whether to mount Kubernetes config (security consideration)
 
 ## 🚀 Quick Start
 
-### 1. Interactive VM Creation
+### Option 1: Bootstrap Your Host Machine
 ```bash
-python3 quick_create.py
+# Universal bootstrap (auto-detects platform)
+python3 bootstrap/bootstrap.py
+
+# Linux with Kubernetes support
+./bootstrap/setup-linux.sh  # Will prompt for minikube installation
+
+# Direct tool installation (cross-platform)
+python3 configs/arm_dev_tools_setup.py --only docker minikube kubectl
 ```
 
-### 2. Command Line VM Creation
+### Option 2: Orbstack VM Creation (macOS)
 ```bash
-# Create a VM with full development tools
+# Interactive VM creation
+python3 quick_create.py
+
+# Command line VM creation
 python3 orbstack_vm_manager.py create --name dev-vm --profile full
 
-# Create a minimal VM
-python3 orbstack_vm_manager.py create --name test-vm --profile minimal
-
-# Create a VM with specific tools
-python3 orbstack_vm_manager.py create --name custom-vm --profile minimal --tools docker terraform
+# Batch VM creation
+python3 orbstack_vm_manager.py create-batch --config batch_example.yaml --parallel
 ```
 
-### 3. Batch VM Creation
+### Option 3: Dev Container (All Platforms)
 ```bash
-# Create multiple VMs in parallel
-python3 orbstack_vm_manager.py create-batch --config batch_example.yaml --parallel
+cd devcontainers/devops
+code .  # VS Code will prompt to open in container
+
+# Or use the management script
+python3 devops-container.py create
+python3 devops-container.py shell
+```
+
+## 🏗️ Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                              Your Development Machine                     │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                           │
+│  ┌─────────────────┐  ┌──────────────────┐  ┌────────────────────────┐ │
+│  │    VS Code      │  │  Python Scripts   │  │   Bootstrap Scripts    │ │
+│  │ + Dev Container │  │ • vm_manager.py   │  │ • bootstrap.py         │ │
+│  │   Extension     │  │ • quick_create.py │  │ • setup-{platform}.sh  │ │
+│  └────────┬────────┘  │ • devops-container│  └───────────┬────────────┘ │
+│           │           └────────┬───────────┘              │              │
+│           │                    │                          │              │
+├───────────┼────────────────────┼──────────────────────────┼──────────────┤
+│           │                    │                          │              │
+│  ┌────────▼─────────┬──────────▼───────────┬─────────────▼────────────┐ │
+│  │                  │                      │                          │ │
+│  │  Option 1:       │  Option 2:           │  Option 3:               │ │
+│  │  Dev Container   │  Orbstack VMs        │  Native Kubernetes       │ │
+│  │                  │  (macOS only)        │  (All platforms)         │ │
+│  ├──────────────────┼──────────────────────┼──────────────────────────┤ │
+│  │                  │                      │                          │ │
+│  │  ┌────────────┐  │  ┌────────────────┐  │  ┌────────────────────┐  │ │
+│  │  │   Docker   │  │  │    Orbstack    │  │  │  Docker/Podman     │  │ │
+│  │  └─────┬──────┘  │  └───────┬────────┘  │  └─────────┬──────────┘  │ │
+│  │        │         │          │           │            │             │ │
+│  │  ┌─────▼──────┐  │  ┌───────▼────────┐  │  ┌─────────▼──────────┐  │ │
+│  │  │ Container  │  │  │   Ubuntu VM    │  │  │    Minikube       │  │ │
+│  │  │ • DevOps   │  │  │ • cloud-init   │  │  │  • Local K8s      │  │ │
+│  │  │ • Tools    │  │  │ • Dev tools    │  │  │  • Multi-node     │  │ │
+│  │  │ • Config   │  │  │ • Docker/K8s   │  │  │  • LoadBalancer   │  │ │
+│  │  └────────────┘  │  └────────────────┘  │  └──────────────────┘  │ │
+│  │                  │                      │                          │ │
+│  └──────────────────┴──────────────────────┴──────────────────────────┘ │
+│                                                                           │
+│  Storage & Persistence:                                                   │
+│  ┌─────────────────────────────────────────────────────────────────────┐ │
+│  │ • Workspace mounted from host                                       │ │
+│  │ • Named volumes for configs (devops-config, terraform-cache)        │ │
+│  │ • SSH keys and Git config shared (read-only)                        │ │
+│  └─────────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+## 🖥️ Platform Support
+
+| Platform | Container Runtime | Kubernetes | Method |
+|----------|------------------|------------|--------|
+| **macOS** | Orbstack/Docker | Orbstack VMs, Minikube | Bootstrap + VMs |
+| **Linux** | Docker/Podman | Minikube, K3s | Bootstrap + Native |
+| **Windows** | Docker Desktop | Minikube | WSL2 + Bootstrap |
+
+### Linux with Minikube Only
+```bash
+# Install prerequisites
+sudo apt update && sudo apt install -y curl wget
+
+# Run tool installer directly
+python3 configs/arm_dev_tools_setup.py --only docker minikube kubectl
+
+# Start minikube
+minikube start --driver=docker
+
+# Verify
+kubectl get nodes
+```
+
+## 🔄 Development Workflows
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                           Development Workflows                           │
+└─────────────────────────────────────────────────────────────────────────┘
+
+1. Local Development with Dev Container:
+   ┌──────────┐     ┌──────────────┐     ┌─────────────┐
+   │  Host    │────▶│   VS Code    │────▶│ Dev Container│
+   │  Files   │     │ .devcontainer│     │   Running    │
+   └──────────┘     └──────────────┘     └─────────────┘
+
+2. Kubernetes Development with Minikube:
+   ┌──────────┐     ┌──────────────┐     ┌─────────────┐     ┌──────────┐
+   │  kubectl │────▶│   Minikube   │────▶│ K8s Cluster │────▶│   Pods   │
+   │  helm    │     │   (Docker)   │     │   Running   │     │ Services │
+   └──────────┘     └──────────────┘     └─────────────┘     └──────────┘
+
+3. VM-based Development with Orbstack:
+   ┌──────────┐     ┌──────────────┐     ┌─────────────┐     ┌──────────┐
+   │  Python  │────▶│  cloud-init  │────▶│ Orbstack VM │────▶│   Tools  │
+   │  Scripts │     │  user-data   │     │   Created   │     │ Installed│
+   └──────────┘     └──────────────┘     └─────────────┘     └──────────┘
 ```
 
 ## 📋 Available Commands
 
-### VM Management
+### VM Management (Orbstack - macOS)
 ```bash
 # List all VMs
 python3 orbstack_vm_manager.py list
@@ -294,6 +443,30 @@ Feel free to extend the system:
 3. Add new tools to the setup script
 4. Implement additional VM management features
 
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🤝 Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduct and the process for submitting pull requests.
+
+## 🔒 Security
+
+For security concerns, please review [SECURITY.md](SECURITY.md) for our security policy and how to report vulnerabilities.
+
+## 🙏 Acknowledgments
+
+- [Orbstack](https://orbstack.dev/) for lightweight VM management on macOS
+- [Minikube](https://minikube.sigs.k8s.io/) for local Kubernetes development
+- [VS Code Dev Containers](https://code.visualstudio.com/docs/devcontainers/containers) for containerized development
+
+## 📚 Resources
+
+- [Documentation Wiki](https://github.com/YOUR_USERNAME/devcontainer-automation/wiki)
+- [Issue Tracker](https://github.com/YOUR_USERNAME/devcontainer-automation/issues)
+- [Discussions](https://github.com/YOUR_USERNAME/devcontainer-automation/discussions)
+
 ---
 
-**Note**: This automation system is designed specifically for Orbstack on macOS/Linux with ARM64 support. Ensure Orbstack is installed and running before using these tools.
+**Note**: Remember to update `YOUR_USERNAME` references and set your `DEFAULT_GITHUB_USERNAME` in the configuration files before using.

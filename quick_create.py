@@ -3,6 +3,7 @@
 Quick VM creation helper script
 """
 
+import os
 import sys
 import subprocess
 from pathlib import Path
@@ -13,13 +14,13 @@ sys.path.append(str(Path(__file__).parent.parent))
 def main():
     print("🚀 Orbstack VM Quick Creator")
     print("=" * 40)
-    
+
     # Get VM name
     vm_name = input("Enter VM name (e.g., dev-vm): ").strip()
     if not vm_name:
         print("❌ VM name is required")
         return
-    
+
     # Show available profiles
     print("\nAvailable profiles:")
     profiles = [
@@ -30,25 +31,26 @@ def main():
         ("5", "docker-dev", "Docker only"),
         ("6", "ai-dev", "AI/ML with Claude Code"),
     ]
-    
+
     for num, name, desc in profiles:
         print(f"  {num}. {name:<15} - {desc}")
-    
+
     profile_choice = input("\nSelect profile (1-6) [2]: ").strip() or "2"
-    
+
     try:
         profile_idx = int(profile_choice) - 1
         profile = profiles[profile_idx][1]
     except (ValueError, IndexError):
         print("❌ Invalid profile selection")
         return
-    
+
     # Optional: custom tools
     custom_tools = input("\nAdditional tools (comma-separated, or press Enter to skip): ").strip()
-    
+
     # GitHub username for SSH keys
-    github_user = input("\nGitHub username for SSH keys [arbeitandy]: ").strip() or "arbeitandy"
-    
+    default_user = os.environ.get('DEFAULT_GITHUB_USERNAME', 'github-username')
+    github_user = input(f"\nGitHub username for SSH keys [{default_user}]: ").strip() or default_user
+
     # Build command
     cmd = [
         'python3', str(Path(__file__).parent / 'orbstack_vm_manager.py'),
@@ -57,15 +59,15 @@ def main():
         '--profile', profile,
         '--github-username', github_user
     ]
-    
+
     if custom_tools:
         tools = [t.strip() for t in custom_tools.split(',')]
         cmd.extend(['--tools'] + tools)
-    
+
     # Create the VM
     print(f"\n🔨 Creating VM '{vm_name}' with profile '{profile}'...")
     print(f"Command: {' '.join(cmd)}")
-    
+
     try:
         subprocess.run(cmd, check=True)
         print(f"\n✅ VM '{vm_name}' created successfully!")
@@ -73,8 +75,10 @@ def main():
     except subprocess.CalledProcessError:
         print("\n❌ Failed to create VM")
         return 1
-    
+
     return 0
 
 if __name__ == "__main__":
     sys.exit(main())
+-n 
+

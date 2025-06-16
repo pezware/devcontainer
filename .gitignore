@@ -110,10 +110,16 @@ terraform.tfvars
 *.sqlite3
 
 # Environment files
+.env
 .env.local
 .env.development
 .env.test
 .env.production
+
+# Configuration files with secrets
+config.yaml
+local-config.yaml
+personal-config.yaml
 
 # Temporary directories created by tools
 tmp/

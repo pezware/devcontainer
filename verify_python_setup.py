@@ -25,24 +25,24 @@ def check_python_env():
     """Check Python environment setup"""
     print("🐍 Python Environment Check")
     print("=" * 40)
-    
+
     # Check Python version
     print(f"Python version: {sys.version}")
-    
+
     # Check if venv module is available
     try:
         import venv
         print("✓ python3-venv is installed")
     except ImportError:
         print("✗ python3-venv is NOT installed")
-    
+
     # Check uv
     uv_exists, uv_version = check_command('uv')
     if uv_exists:
         print(f"✓ uv is installed: {uv_version}")
     else:
         print("✗ uv is NOT installed")
-    
+
     # Check environment variables
     print("\n📋 Environment Variables:")
     env_vars = {
@@ -50,15 +50,15 @@ def check_python_env():
         'UV_VENV_DIR': os.environ.get('UV_VENV_DIR', 'Not set'),
         'VIRTUAL_ENV': os.environ.get('VIRTUAL_ENV', 'Not set'),
     }
-    
+
     for var, value in env_vars.items():
         print(f"  {var}: {value}")
-    
+
     # Check default virtual environment
     default_venv = Path.home() / '.venvs' / 'default'
     if default_venv.exists():
         print(f"\n✓ Default venv exists at: {default_venv}")
-        
+
         # Check if it's activated
         if os.environ.get('VIRTUAL_ENV') == str(default_venv):
             print("✓ Default venv is currently activated")
@@ -67,7 +67,7 @@ def check_python_env():
             print("   Run 'activate' or 'source ~/.venvs/default/bin/activate'")
     else:
         print(f"\n✗ Default venv not found at: {default_venv}")
-    
+
     # Check installed packages in default venv
     if default_venv.exists():
         print("\n📦 Packages in default venv:")
@@ -82,7 +82,7 @@ def check_python_env():
                     print(f"  ... and {len(packages) - 10} more packages")
         else:
             print("  ✗ pip not found in venv")
-    
+
     # Check PATH
     print(f"\n🛤️  PATH includes:")
     path_dirs = os.environ.get('PATH', '').split(':')
@@ -90,15 +90,17 @@ def check_python_env():
         str(Path.home() / '.local' / 'bin'),
         str(Path.home() / '.venvs' / 'default' / 'bin'),
     ]
-    
+
     for dir_path in important_dirs:
         if dir_path in path_dirs:
             print(f"  ✓ {dir_path}")
         else:
             print(f"  ✗ {dir_path} (missing)")
-    
+
     print("\n✅ Python environment check complete!")
 
 
 if __name__ == "__main__":
     check_python_env()
+-n 
+

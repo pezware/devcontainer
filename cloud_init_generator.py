@@ -14,31 +14,31 @@ from jinja2 import Template, Environment, FileSystemLoader
 
 class CloudInitGenerator:
     """Generate cloud-init configurations for VM provisioning"""
-    
+
     def __init__(self, config_dir: Path = None):
         self.config_dir = config_dir or Path(__file__).parent
         self.templates_dir = self.config_dir / "templates"
         self.output_dir = self.config_dir / ".cloud-init"
         self.output_dir.mkdir(exist_ok=True)
-        
+
         # Setup Jinja2 environment
         self.jinja_env = Environment(
             loader=FileSystemLoader(str(self.templates_dir)),
             trim_blocks=True,
             lstrip_blocks=True
         )
-    
+
     def generate(self, vm_config) -> Path:
         """Generate cloud-init configuration for a VM"""
         # Load the base template
         template_content = self._get_base_template()
-        
+
         # Prepare the setup script
         setup_script = self._generate_setup_script(vm_config)
-        
+
         # Get SSH keys
         ssh_keys = self._get_ssh_keys(vm_config.ssh_keys)
-        
+
         # Build cloud-init data
         cloud_init_data = {
             'users': [
@@ -94,7 +94,10 @@ class CloudInitGenerator:
                 # Install common Python packages
                 'su - {} -c "source /home/{}/.local/bin/env && /home/{}/.venvs/default/bin/uv pip install requests rich click pyyaml jinja2"'.format(vm_config.user, vm_config.user, vm_config.user),
                 # Download the main setup script
-                'curl -fsSL https://raw.githubusercontent.com/arbeitandy/scripts/main/arm_dev_tools_setup.py -o /tmp/arm_dev_tools_setup.py || cp /home/{}/arm_dev_tools_setup.py /tmp/arm_dev_tools_setup.py'.format(vm_config.user),
+                'curl -fsSL {} -o /tmp/arm_dev_tools_setup.py || cp /home/{}/arm_dev_tools_setup.py /tmp/arm_dev_tools_setup.py'.format(
+                    os.environ.get('TOOLS_REPO_URL', 'https://raw.githubusercontent.com/YOUR_USERNAME/scripts/main/arm_dev_tools_setup.py'),
+                    vm_config.user
+                ),
                 # Make it executable
                 'chmod +x /tmp/arm_dev_tools_setup.py',
                 # Run the setup script with selected tools
@@ -105,24 +108,24 @@ class CloudInitGenerator:
                 'echo "Cloud-init setup completed" > /var/log/cloud-init-complete'
             ]
         }
-        
+
         # Add custom runcmd if provided
         if hasattr(vm_config, 'custom_commands'):
             cloud_init_data['runcmd'].extend(vm_config.custom_commands)
-        
+
         # Write cloud-init file
         output_file = self.output_dir / f"{vm_config.name}-cloud-init.yaml"
         with open(output_file, 'w') as f:
             yaml.dump(cloud_init_data, f, default_flow_style=False)
-        
+
         return output_file
-    
+
     def _get_base_template(self) -> str:
         """Get the base cloud-init template"""
         # For now, we'll use the generated dict directly
         # In the future, this could load from a Jinja2 template
         return ""
-    
+
     def _generate_setup_script(self, vm_config) -> str:
         """Generate the setup script that will run inside the VM"""
         script = '''#!/usr/bin/env python3
@@ -147,14 +150,14 @@ def main():
             tools = [t.strip() for t in f.readlines() if t.strip()]
     else:
         tools = {tools}
-    
+
     if not tools:
         logger.info("No tools specified, installing all tools")
         cmd = ['python3', '/tmp/arm_dev_tools_setup.py', '--yes']
     else:
         logger.info(f"Installing tools: {{', '.join(tools)}}")
         cmd = ['python3', '/tmp/arm_dev_tools_setup.py', '--yes', '--only'] + tools
-    
+
     # Run the installation
     try:
         result = subprocess.run(cmd, capture_output=True, text=True)
@@ -163,7 +166,7 @@ def main():
         if result.stderr:
             logger.error("Installation errors:")
             print(result.stderr)
-        
+
         if result.returncode == 0:
             logger.info("Installation completed successfully")
         else:
@@ -176,19 +179,19 @@ def main():
 if __name__ == "__main__":
     main()
 '''.format(user=vm_config.user, tools=repr(vm_config.tools))
-        
+
         return script
-    
+
     def _get_ssh_keys(self, key_paths: List[str]) -> List[str]:
         """Get SSH public keys from paths, GitHub, or use default"""
         ssh_keys = []
-        
+
         # Try to get default SSH key if none specified
         if not key_paths:
             default_key_path = Path.home() / '.ssh' / 'id_rsa.pub'
             if default_key_path.exists():
                 key_paths = [str(default_key_path)]
-        
+
         # Read SSH keys
         for key_path in key_paths:
             if key_path.startswith('github:'):
@@ -204,14 +207,14 @@ if __name__ == "__main__":
                 else:
                     # Assume it's the key content itself
                     ssh_keys.append(key_path)
-        
+
         return ssh_keys
-    
+
     def _fetch_github_keys(self, username: str) -> List[str]:
         """Fetch public SSH keys from GitHub"""
         import urllib.request
         import urllib.error
-        
+
         url = f"https://github.com/{username}.keys"
         try:
             with urllib.request.urlopen(url) as response:
@@ -230,14 +233,14 @@ if __name__ == "__main__":
                 print(f"⚠️  Failed to fetch keys from GitHub: {e}")
         except Exception as e:
             print(f"⚠️  Error fetching GitHub keys: {e}")
-        
+
         return []
-    
+
     def generate_from_template(self, template_name: str, context: Dict[str, Any]) -> str:
         """Generate content from a Jinja2 template"""
         template = self.jinja_env.get_template(template_name)
         return template.render(**context)
-    
+
     def create_batch_config(self, vm_configs: List[Any]) -> List[Path]:
         """Generate cloud-init configs for multiple VMs"""
         configs = []
@@ -245,3 +248,5 @@ if __name__ == "__main__":
             config_path = self.generate(vm_config)
             configs.append(config_path)
         return configs
+-n 
+
