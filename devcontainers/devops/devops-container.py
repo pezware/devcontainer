@@ -233,7 +233,7 @@ class OrbstackBackend(ContainerBackend):
             return self._run_command(['orb', 'shell', self.config.name], interactive=True)
         else:
             return self._run_command([
-                'docker', 'exec', '-it', self.config.name, '/bin/zsh'
+                'docker', 'exec', '-it', self.config.name, '/bin/bash'
             ], interactive=True)
 
     def stop(self) -> bool:
