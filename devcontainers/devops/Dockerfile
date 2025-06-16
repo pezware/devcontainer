@@ -1,7 +1,7 @@
 # DevOps Development Container
-# Based on Ubuntu 22.04 with comprehensive DevOps tooling
+# Based on Ubuntu 24.04 with comprehensive DevOps tooling
 
-FROM ubuntu:22.04
+FROM ubuntu:24.04
 
 # Prevent interactive prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive

@@ -253,7 +253,7 @@ profiles:
     cpus: 4
     memory: "8G"
     disk: "40G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     tools:
       - docker
       - terraform

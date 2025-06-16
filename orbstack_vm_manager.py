@@ -39,7 +39,7 @@ class VMConfig:
     cpus: int = 2
     memory: str = "4G"
     disk: str = "20G"
-    image: str = "ubuntu:22.04"
+    image: str = "ubuntu:24.04"
     tools: List[str] = field(default_factory=list)
     ssh_keys: List[str] = field(default_factory=list)
     github_username: Optional[str] = None
@@ -408,7 +408,7 @@ def main():
     create_parser.add_argument('--cpus', type=int, default=2, help='Number of CPUs')
     create_parser.add_argument('--memory', default='4G', help='Memory size')
     create_parser.add_argument('--disk', default='20G', help='Disk size')
-    create_parser.add_argument('--image', default='ubuntu:22.04', help='Base image')
+    create_parser.add_argument('--image', default='ubuntu:24.04', help='Base image')
     create_parser.add_argument('--tools', nargs='+', help='Tools to install')
     create_parser.add_argument('--github-username', default=os.environ.get('DEFAULT_GITHUB_USERNAME', ''), 
                               help='GitHub username for SSH keys (default: from env or config)')
@@ -536,5 +536,4 @@ def main():
 
 if __name__ == "__main__":
     main()
--n 
 

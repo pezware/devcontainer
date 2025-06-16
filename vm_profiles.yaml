@@ -9,7 +9,7 @@ profiles:
     cpus: 2
     memory: "2G"
     disk: "10G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     tools: []
 
   # Full development environment
@@ -18,7 +18,7 @@ profiles:
     cpus: 4
     memory: "8G"
     disk: "50G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     tools:
       - docker
       - minikube
@@ -33,7 +33,7 @@ profiles:
     cpus: 4
     memory: "6G"
     disk: "30G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     tools:
       - docker
       - minikube
@@ -45,7 +45,7 @@ profiles:
     cpus: 2
     memory: "4G"
     disk: "20G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     tools:
       - terraform
       - awscli
@@ -56,7 +56,7 @@ profiles:
     cpus: 2
     memory: "4G"
     disk: "20G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     tools:
       - docker
 
@@ -66,7 +66,7 @@ profiles:
     cpus: 4
     memory: "8G"
     disk: "40G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     tools:
       - docker
       - claude-code
@@ -88,7 +88,7 @@ profiles:
     cpus: 8
     memory: "16G"
     disk: "100G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     tools:
       - docker
       - minikube

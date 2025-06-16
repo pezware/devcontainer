@@ -131,10 +131,10 @@ function Install-Ubuntu {
     
     Write-ColoredOutput "Installing Ubuntu from Microsoft Store..." "Info"
     try {
-        # Install Ubuntu 22.04 LTS
-        winget install Canonical.Ubuntu.2204 --accept-source-agreements --accept-package-agreements
+        # Install Ubuntu 24.04 LTS
+        winget install Canonical.Ubuntu.2404 --accept-source-agreements --accept-package-agreements
         Write-ColoredOutput "Ubuntu installed. Please set up your user account in Ubuntu." "Success"
-        Write-ColoredOutput "Run 'ubuntu2204.exe' to complete setup" "Info"
+        Write-ColoredOutput "Run 'ubuntu2404.exe' to complete setup" "Info"
     }
     catch {
         Write-ColoredOutput "Failed to install Ubuntu automatically. Please install from Microsoft Store." "Warning"

@@ -253,18 +253,20 @@ install_vscode_extensions() {
         "ms-vscode-remote.remote-containers"
         "ms-vscode-remote.remote-ssh"
         "ms-vscode.remote-explorer"
-        "ms-vscode.vscode-json"
         "redhat.vscode-yaml"
-        "ms-vscode.dockerfile"
         "ms-azuretools.vscode-docker"
     )
     
+    # Get list of installed extensions once to avoid SIGPIPE issues
+    installed_extensions=$(code --list-extensions 2>/dev/null || echo "")
+    
     for ext in "${extensions[@]}"; do
-        if code --list-extensions | grep -q "$ext"; then
+        # Check if extension is already installed
+        if echo "$installed_extensions" | grep -q "^$ext$"; then
             log_info "Extension $ext already installed"
         else
             log_info "Installing extension: $ext"
-            if code --install-extension "$ext" --force; then
+            if code --install-extension "$ext" --force >/dev/null 2>&1; then
                 log_success "Installed $ext"
             else
                 log_warning "Failed to install $ext"
