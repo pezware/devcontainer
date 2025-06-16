@@ -398,6 +398,35 @@ show_next_steps() {
     log_info "Happy coding! 🐧"
 }
 
+# Install Kubernetes tools (optional)
+install_kubernetes_tools() {
+    log_info "Would you like to install Kubernetes tools (minikube, kubectl)?"
+    read -p "Install Kubernetes tools? [y/N]: " -n 1 -r
+    echo
+    
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        log_info "Skipping Kubernetes tools installation"
+        return 0
+    fi
+    
+    log_info "Installing Kubernetes tools..."
+    
+    # Install kubectl
+    log_info "Installing kubectl..."
+    curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+    rm kubectl
+    
+    # Install minikube
+    log_info "Installing minikube..."
+    curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+    sudo install minikube-linux-amd64 /usr/local/bin/minikube
+    rm minikube-linux-amd64
+    
+    log_success "Kubernetes tools installed successfully"
+    log_info "Start minikube with: minikube start --driver=docker"
+}
+
 # Main execution
 main() {
     echo "🐧 Linux Dev Container Setup"
@@ -414,6 +443,9 @@ main() {
     
     install_vscode
     install_vscode_extensions
+    
+    # Optional: Install Kubernetes tools
+    install_kubernetes_tools
     
     if verify_installation; then
         show_next_steps

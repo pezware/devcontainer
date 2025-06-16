@@ -4,8 +4,9 @@ Automated setup scripts to prepare your host machine for Dev Container developme
 
 ## 🎯 What These Scripts Do
 
-The bootstrap scripts install and configure everything needed to run Dev Containers:
+The bootstrap scripts install and configure everything needed for containerized development:
 - **Container Runtime** (Orbstack/Docker/Podman)
+- **Kubernetes** (Optional - Minikube for local development)
 - **VS Code** with Dev Containers extension
 - **Platform-specific tools** and dependencies
 - **Verification** of proper setup
@@ -47,6 +48,7 @@ python3 bootstrap.py --check-only
 
 ### Linux
 - **Installs**: Docker CE, VS Code, extensions
+- **Optional**: Minikube + kubectl for Kubernetes development
 - **Supports**: Ubuntu, Debian, Fedora, CentOS, Arch Linux
 - **Fallback**: Podman if Docker installation fails
 
@@ -211,6 +213,26 @@ python3 devops-container.py create
 python3 devops-container.py shell
 ```
 
+## 🐳 Container Runtime Options
+
+### For Different Use Cases
+- **General Development**: Docker or Podman
+- **macOS Development**: Orbstack (recommended) or Docker Desktop
+- **Kubernetes Development**: Docker + Minikube
+- **Lightweight VMs**: Orbstack (macOS only)
+
+### Kubernetes Setup
+```bash
+# During Linux bootstrap, you'll be prompted for Kubernetes tools
+./bootstrap/setup-linux.sh
+
+# Or install directly
+python3 configs/arm_dev_tools_setup.py --only docker minikube kubectl
+
+# Start local cluster
+minikube start --driver=docker
+```
+
 ## 🆘 Getting Help
 
 ### If Bootstrap Fails
@@ -224,6 +246,7 @@ python3 devops-container.py shell
 - **VS Code**: https://code.visualstudio.com/download
 - **Dev Containers**: https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers
 - **Orbstack**: https://orbstack.dev/
+- **Minikube**: https://minikube.sigs.k8s.io/docs/start/
 
 ## 📝 Contributing
 
