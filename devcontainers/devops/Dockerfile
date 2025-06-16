@@ -172,7 +172,8 @@ USER $USERNAME
 
 # Set up Python environment
 RUN /home/$USERNAME/.local/bin/uv venv /home/$USERNAME/.venvs/default \
-    && /home/$USERNAME/.venvs/default/bin/uv pip install \
+    && /home/$USERNAME/.local/bin/uv pip install \
+        --python /home/$USERNAME/.venvs/default/bin/python \
         requests \
         rich \
         click \
