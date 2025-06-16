@@ -1,0 +1,163 @@
+#cloud-config
+# Base cloud-init template for Orbstack VMs
+# This template is processed by Jinja2
+
+users:
+  - name: {{ user }}
+    groups: [sudo, docker]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    {% if ssh_keys %}
+    ssh_authorized_keys:
+    {% for key in ssh_keys %}
+      - {{ key }}
+    {% endfor %}
+    {% endif %}
+
+hostname: {{ hostname }}
+
+# Update and upgrade packages
+package_update: true
+package_upgrade: true
+
+# Basic packages needed for development
+packages:
+  - curl
+  - wget
+  - git
+  - build-essential
+  - python3
+  - python3-pip
+  - python3-venv
+  - python3-dev
+  - unzip
+  - jq
+  - htop
+  - tmux
+  - vim
+  - net-tools
+  - dnsutils
+  - ca-certificates
+  - gnupg
+  - lsb-release
+
+# Write necessary files
+write_files:
+  # Tools setup script
+  - path: /home/{{ user }}/setup_dev_tools.py
+    permissions: '0755'
+    owner: {{ user }}:{{ user }}
+    content: |
+{{ setup_script | indent(6) }}
+
+  # Tools list
+  - path: /home/{{ user }}/tools_to_install.txt
+    permissions: '0644'
+    owner: {{ user }}:{{ user }}
+    content: |
+      {% for tool in tools %}
+      {{ tool }}
+      {% endfor %}
+
+  # Environment setup
+  - path: /etc/profile.d/dev-env.sh
+    permissions: '0644'
+    content: |
+      # Development environment variables
+      {% for key, value in env_vars.items() %}
+      export {{ key }}="{{ value }}"
+      {% endfor %}
+      
+      # Python and uv environment
+      export UV_SYSTEM_PYTHON=1
+      export UV_VENV_DIR="$HOME/.venvs"
+      export PATH="$HOME/.local/bin:$PATH"
+      
+      # Default virtual environment
+      export VIRTUAL_ENV="$HOME/.venvs/default"
+      if [ -d "$VIRTUAL_ENV" ]; then
+          export PATH="$VIRTUAL_ENV/bin:$PATH"
+      fi
+      
+      # Aliases for convenience
+      alias activate='source $HOME/.venvs/default/bin/activate'
+      alias mkvenv='uv venv'
+      alias pip='uv pip'
+
+# Commands to run on first boot
+runcmd:
+  # Create necessary directories
+  - mkdir -p /home/{{ user }}/projects
+  - mkdir -p /home/{{ user }}/.venvs
+  - mkdir -p /home/{{ user }}/.local/bin
+  - chown -R {{ user }}:{{ user }} /home/{{ user }}/projects /home/{{ user }}/.venvs /home/{{ user }}/.local/bin
+  
+  # Install uv (fast Python package manager)
+  - |
+    su - {{ user }} -c "curl -LsSf https://astral.sh/uv/install.sh | sh"
+  
+  # Create default Python virtual environment
+  - |
+    su - {{ user }} -c "source /home/{{ user }}/.local/bin/env && uv venv /home/{{ user }}/.venvs/default"
+  
+  # Install common Python packages in default venv
+  - |
+    su - {{ user }} -c "source /home/{{ user }}/.local/bin/env && /home/{{ user }}/.venvs/default/bin/uv pip install requests rich click pyyaml jinja2"
+  
+  # Download the main setup script
+  - |
+    if ! curl -fsSL https://raw.githubusercontent.com/arbeitandy/scripts/main/arm_dev_tools_setup.py -o /tmp/arm_dev_tools_setup.py; then
+      echo "Failed to download setup script from GitHub, using local copy if available"
+    fi
+  
+  # Copy local version if exists
+  - |
+    if [ -f /home/{{ user }}/arm_dev_tools_setup.py ]; then
+      cp /home/{{ user }}/arm_dev_tools_setup.py /tmp/arm_dev_tools_setup.py
+    fi
+  
+  # Make executable
+  - chmod +x /tmp/arm_dev_tools_setup.py
+  
+  # Run the setup as the user
+  - su - {{ user }} -c "cd /home/{{ user }} && python3 /home/{{ user }}/setup_dev_tools.py"
+  
+  # Clean up
+  - rm -f /tmp/arm_dev_tools_setup.py
+  
+  # Signal completion
+  - echo "Cloud-init setup completed at $(date)" | tee /var/log/cloud-init-complete
+  
+  {% if custom_commands %}
+  # Custom commands
+  {% for cmd in custom_commands %}
+  - {{ cmd }}
+  {% endfor %}
+  {% endif %}
+
+# Configure timezone
+timezone: {{ timezone | default('UTC') }}
+
+# Final message
+final_message: |
+  ========================================
+  VM Setup Complete!
+  
+  Hostname: {{ hostname }}
+  User: {{ user }}
+  
+  Installed tools:
+  {% for tool in tools %}
+  - {{ tool }}
+  {% endfor %}
+  
+  Python environment:
+  - uv (fast package manager) installed
+  - Default venv at ~/.venvs/default
+  - Run 'activate' to use default venv
+  - Run 'pip install <package>' to install
+  
+  SSH into this VM with:
+  orb shell {{ vm_name }}
+  
+  ========================================

@@ -1,0 +1,95 @@
+{
+	"name": "DevOps Development Container",
+	"build": {
+		"dockerfile": "Dockerfile",
+		"context": "."
+	},
+	"features": {
+		"ghcr.io/devcontainers/features/docker-in-docker:2": {
+			"version": "latest",
+			"enableNonRootDocker": "true",
+			"moby": "true"
+		}
+	},
+	"runArgs": [
+		"--init"
+	],
+	"mounts": [
+		"source=${localEnv:HOME}/.ssh,target=/home/devuser/.ssh,type=bind,consistency=cached,readonly",
+		"source=${localEnv:HOME}/.gitconfig,target=/home/devuser/.gitconfig,type=bind,consistency=cached,readonly",
+		"source=${localEnv:HOME}/.aws,target=/home/devuser/.aws,type=bind,consistency=cached",
+		"source=${localEnv:HOME}/.kube,target=/home/devuser/.kube,type=bind,consistency=cached",
+		"source=devops-config,target=/home/devuser/.config,type=volume",
+		"source=terraform-cache,target=/home/devuser/.terraform.d,type=volume",
+		"source=devops-workspace,target=/home/devuser/workspace,type=volume"
+	],
+	"workspaceFolder": "/home/devuser/workspace",
+	"workspaceMount": "source=${localWorkspaceFolder},target=/home/devuser/workspace,type=bind,consistency=cached",
+	"remoteUser": "devuser",
+	"containerEnv": {
+		"TZ": "UTC",
+		"SHELL": "/bin/zsh",
+		"UV_SYSTEM_PYTHON": "1",
+		"UV_VENV_DIR": "/home/devuser/.venvs",
+		"DOCKER_HOST": "unix:///var/run/docker-host.sock"
+	},
+	"remoteEnv": {
+		"PATH": "/home/devuser/.local/bin:${containerEnv:PATH}"
+	},
+	"postCreateCommand": [
+		"bash",
+		"-c", 
+		"echo 'DevOps container ready! 🚀' && echo 'Available tools:' && echo '- Docker: docker --version' && echo '- Terraform: terraform version' && echo '- kubectl: kubectl version --client' && echo '- AWS CLI: aws --version' && echo '- GitHub CLI: gh --version' && echo '- Neovim: nvim --version'"
+	],
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"ms-vscode.vscode-json",
+				"redhat.vscode-yaml",
+				"HashiCorp.terraform",
+				"ms-kubernetes-tools.vscode-kubernetes-tools",
+				"amazonwebservices.aws-toolkit-vscode",
+				"GitHub.vscode-pull-request-github",
+				"ms-vscode.dockerfile",
+				"ms-azuretools.vscode-docker",
+				"vscodevim.vim",
+				"asvetliakov.vscode-neovim",
+				"eamodio.gitlens",
+				"streetsidesoftware.code-spell-checker"
+			],
+			"settings": {
+				"terminal.integrated.defaultProfile.linux": "zsh",
+				"terminal.integrated.profiles.linux": {
+					"zsh": {
+						"path": "/bin/zsh",
+						"args": ["-l"]
+					}
+				},
+				"terraform.experimentalFeatures.validateOnSave": true,
+				"terraform.experimentalFeatures.prefillRequiredFields": true,
+				"files.associations": {
+					"*.tf": "terraform",
+					"*.tfvars": "terraform",
+					"*.hcl": "terraform"
+				},
+				"yaml.schemas": {
+					"https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json": [
+						"docker-compose*.yml",
+						"docker-compose*.yaml"
+					]
+				},
+				"kubernetes.kubectlPath": "/usr/local/bin/kubectl"
+			}
+		}
+	},
+	"forwardPorts": [],
+	"otherPortsAttributes": {
+		"onAutoForward": "notify"
+	},
+	"shutdownAction": "stopContainer",
+	"initializeCommand": [
+		"bash",
+		"-c",
+		"echo 'Initializing DevOps container...' && echo 'Checking Docker availability...' && (docker info >/dev/null 2>&1 || echo 'Warning: Docker not available on host')"
+	]
+}

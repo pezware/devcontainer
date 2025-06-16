@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  devops:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: devops-dev
+    hostname: devops-dev
+    restart: unless-stopped
+    
+    # Environment variables
+    environment:
+      - TZ=UTC
+      - SHELL=/bin/zsh
+      - UV_SYSTEM_PYTHON=1
+      - UV_VENV_DIR=/home/devuser/.venvs
+    
+    # Volume mounts
+    volumes:
+      # Workspace
+      - ${PWD}:/home/devuser/workspace
+      
+      # SSH keys (read-only)
+      - ${HOME}/.ssh:/home/devuser/.ssh:ro
+      
+      # Git configuration (read-only)
+      - ${HOME}/.gitconfig:/home/devuser/.gitconfig:ro
+      
+      # AWS configuration
+      - ${HOME}/.aws:/home/devuser/.aws
+      
+      # Kubernetes configuration
+      - ${HOME}/.kube:/home/devuser/.kube
+      
+      # Persistent storage
+      - devops-config:/home/devuser/.config
+      - terraform-cache:/home/devuser/.terraform.d
+      - devops-cache:/home/devuser/.cache
+      
+      # Docker socket for Docker-in-Docker
+      - /var/run/docker.sock:/var/run/docker.sock
+    
+    # Keep container running
+    command: tail -f /dev/null
+    
+    # Network configuration
+    networks:
+      - devops-network
+    
+    # Security options
+    security_opt:
+      - seccomp:unconfined
+    
+    # Capabilities for Docker-in-Docker
+    cap_add:
+      - SYS_PTRACE
+    
+    # User configuration
+    user: devuser
+    
+    # Working directory
+    working_dir: /home/devuser/workspace
+
+# Named volumes for persistence
+volumes:
+  devops-config:
+    driver: local
+  terraform-cache:
+    driver: local
+  devops-cache:
+    driver: local
+
+# Network configuration
+networks:
+  devops-network:
+    driver: bridge

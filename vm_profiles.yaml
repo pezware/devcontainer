@@ -1,0 +1,134 @@
+# VM Profile Configurations for Orbstack
+# Each profile defines a set of default configurations for different use cases
+# All profiles include python3-venv and uv by default
+
+profiles:
+  # Default minimal profile
+  minimal:
+    description: "Minimal VM with basic tools"
+    cpus: 2
+    memory: "2G"
+    disk: "10G"
+    image: "ubuntu:22.04"
+    tools: []
+
+  # Full development environment
+  full:
+    description: "Complete development environment with all tools"
+    cpus: 4
+    memory: "8G"
+    disk: "50G"
+    image: "ubuntu:22.04"
+    tools:
+      - docker
+      - minikube
+      - kubectl
+      - terraform
+      - awscli
+      - claude-code
+
+  # Kubernetes development environment
+  k8s-dev:
+    description: "Kubernetes-focused development environment"
+    cpus: 4
+    memory: "6G"
+    disk: "30G"
+    image: "ubuntu:22.04"
+    tools:
+      - docker
+      - minikube
+      - kubectl
+
+  # Terraform/AWS environment
+  terraform-dev:
+    description: "Infrastructure as Code development environment"
+    cpus: 2
+    memory: "4G"
+    disk: "20G"
+    image: "ubuntu:22.04"
+    tools:
+      - terraform
+      - awscli
+
+  # Docker-only environment
+  docker-dev:
+    description: "Docker development environment"
+    cpus: 2
+    memory: "4G"
+    disk: "20G"
+    image: "ubuntu:22.04"
+    tools:
+      - docker
+
+  # AI/ML development environment
+  ai-dev:
+    description: "AI/ML development with Claude Code"
+    cpus: 4
+    memory: "8G"
+    disk: "40G"
+    image: "ubuntu:22.04"
+    tools:
+      - docker
+      - claude-code
+
+  # Debian-based profile
+  debian-dev:
+    description: "Debian-based development environment"
+    cpus: 2
+    memory: "4G"
+    disk: "20G"
+    image: "debian:12"
+    tools:
+      - docker
+      - terraform
+
+  # Performance testing profile
+  perf-test:
+    description: "High-performance VM for testing"
+    cpus: 8
+    memory: "16G"
+    disk: "100G"
+    image: "ubuntu:22.04"
+    tools:
+      - docker
+      - minikube
+      - kubectl
+
+# Batch configurations for creating multiple VMs at once
+batch_configs:
+  dev_cluster:
+    description: "Development cluster with different roles"
+    vms:
+      - name: "dev-master"
+        profile: "k8s-dev"
+        cpus: 4
+        memory: "6G"
+      - name: "dev-worker-1"
+        profile: "minimal"
+        cpus: 2
+        memory: "4G"
+      - name: "dev-worker-2"
+        profile: "minimal"
+        cpus: 2
+        memory: "4G"
+
+  terraform_fleet:
+    description: "Multiple Terraform environments"
+    vms:
+      - name: "tf-dev"
+        profile: "terraform-dev"
+      - name: "tf-staging"
+        profile: "terraform-dev"
+      - name: "tf-prod"
+        profile: "terraform-dev"
+        cpus: 4
+        memory: "8G"
+
+# Global defaults that apply to all profiles unless overridden
+defaults:
+  user: "devuser"
+  github_username: "arbeitandy"  # Default GitHub username for SSH keys
+  ssh_keys: []  # Can override with specific keys if needed
+  env_vars:
+    DEBIAN_FRONTEND: "noninteractive"
+    TZ: "UTC"

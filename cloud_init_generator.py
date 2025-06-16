@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""
+Cloud-Init Configuration Generator for Orbstack VMs
+"""
+
+import os
+import yaml
+import base64
+import tempfile
+from pathlib import Path
+from typing import Dict, List, Optional, Any
+from jinja2 import Template, Environment, FileSystemLoader
+
+
+class CloudInitGenerator:
+    """Generate cloud-init configurations for VM provisioning"""
+    
+    def __init__(self, config_dir: Path = None):
+        self.config_dir = config_dir or Path(__file__).parent
+        self.templates_dir = self.config_dir / "templates"
+        self.output_dir = self.config_dir / ".cloud-init"
+        self.output_dir.mkdir(exist_ok=True)
+        
+        # Setup Jinja2 environment
+        self.jinja_env = Environment(
+            loader=FileSystemLoader(str(self.templates_dir)),
+            trim_blocks=True,
+            lstrip_blocks=True
+        )
+    
+    def generate(self, vm_config) -> Path:
+        """Generate cloud-init configuration for a VM"""
+        # Load the base template
+        template_content = self._get_base_template()
+        
+        # Prepare the setup script
+        setup_script = self._generate_setup_script(vm_config)
+        
+        # Get SSH keys
+        ssh_keys = self._get_ssh_keys(vm_config.ssh_keys)
+        
+        # Build cloud-init data
+        cloud_init_data = {
+            'users': [
+                {
+                    'name': vm_config.user,
+                    'groups': ['sudo', 'docker'],
+                    'sudo': 'ALL=(ALL) NOPASSWD:ALL',
+                    'shell': '/bin/bash',
+                    'ssh_authorized_keys': ssh_keys
+                }
+            ],
+            'hostname': vm_config.hostname or vm_config.name,
+            'package_update': True,
+            'package_upgrade': True,
+            'packages': [
+                'curl',
+                'wget',
+                'git',
+                'build-essential',
+                'python3',
+                'python3-pip',
+                'python3-venv',
+                'python3-dev'
+            ],
+            'write_files': [
+                {
+                    'path': '/home/{}/setup_dev_tools.py'.format(vm_config.user),
+                    'permissions': '0755',
+                    'owner': '{}:{}'.format(vm_config.user, vm_config.user),
+                    'content': setup_script
+                },
+                {
+                    'path': '/home/{}/tools_to_install.txt'.format(vm_config.user),
+                    'permissions': '0644',
+                    'owner': '{}:{}'.format(vm_config.user, vm_config.user),
+                    'content': '\n'.join(vm_config.tools)
+                }
+            ],
+            'runcmd': [
+                # Create necessary directories
+                'mkdir -p /home/{}/projects /home/{}/.venvs /home/{}/.local/bin'.format(vm_config.user, vm_config.user, vm_config.user),
+                'chown -R {}:{} /home/{}/projects /home/{}/.venvs /home/{}/.local/bin'.format(vm_config.user, vm_config.user, vm_config.user, vm_config.user, vm_config.user),
+                # Set environment variables
+                *[f'echo "export {k}={v}" >> /etc/environment' for k, v in vm_config.env_vars.items()],
+                # Add Python environment variables
+                'echo "export UV_SYSTEM_PYTHON=1" >> /etc/environment',
+                'echo "export UV_VENV_DIR=/home/{}/.venvs" >> /etc/environment'.format(vm_config.user),
+                'echo "export PATH=/home/{}/.local/bin:$PATH" >> /etc/environment'.format(vm_config.user),
+                # Install uv
+                'su - {} -c "curl -LsSf https://astral.sh/uv/install.sh | sh"'.format(vm_config.user),
+                # Create default virtual environment
+                'su - {} -c "source /home/{}/.local/bin/env && uv venv /home/{}/.venvs/default"'.format(vm_config.user, vm_config.user, vm_config.user),
+                # Install common Python packages
+                'su - {} -c "source /home/{}/.local/bin/env && /home/{}/.venvs/default/bin/uv pip install requests rich click pyyaml jinja2"'.format(vm_config.user, vm_config.user, vm_config.user),
+                # Download the main setup script
+                'curl -fsSL https://raw.githubusercontent.com/arbeitandy/scripts/main/arm_dev_tools_setup.py -o /tmp/arm_dev_tools_setup.py || cp /home/{}/arm_dev_tools_setup.py /tmp/arm_dev_tools_setup.py'.format(vm_config.user),
+                # Make it executable
+                'chmod +x /tmp/arm_dev_tools_setup.py',
+                # Run the setup script with selected tools
+                'su - {} -c "cd /home/{} && python3 /home/{}/setup_dev_tools.py"'.format(vm_config.user, vm_config.user, vm_config.user),
+                # Clean up
+                'rm -f /tmp/arm_dev_tools_setup.py',
+                # Signal completion
+                'echo "Cloud-init setup completed" > /var/log/cloud-init-complete'
+            ]
+        }
+        
+        # Add custom runcmd if provided
+        if hasattr(vm_config, 'custom_commands'):
+            cloud_init_data['runcmd'].extend(vm_config.custom_commands)
+        
+        # Write cloud-init file
+        output_file = self.output_dir / f"{vm_config.name}-cloud-init.yaml"
+        with open(output_file, 'w') as f:
+            yaml.dump(cloud_init_data, f, default_flow_style=False)
+        
+        return output_file
+    
+    def _get_base_template(self) -> str:
+        """Get the base cloud-init template"""
+        # For now, we'll use the generated dict directly
+        # In the future, this could load from a Jinja2 template
+        return ""
+    
+    def _generate_setup_script(self, vm_config) -> str:
+        """Generate the setup script that will run inside the VM"""
+        script = '''#!/usr/bin/env python3
+"""
+Automated setup script for development tools
+Generated by Orbstack VM Manager
+"""
+
+import os
+import sys
+import subprocess
+import logging
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+def main():
+    # Read tools to install
+    tools_file = '/home/{user}/tools_to_install.txt'
+    if os.path.exists(tools_file):
+        with open(tools_file, 'r') as f:
+            tools = [t.strip() for t in f.readlines() if t.strip()]
+    else:
+        tools = {tools}
+    
+    if not tools:
+        logger.info("No tools specified, installing all tools")
+        cmd = ['python3', '/tmp/arm_dev_tools_setup.py', '--yes']
+    else:
+        logger.info(f"Installing tools: {{', '.join(tools)}}")
+        cmd = ['python3', '/tmp/arm_dev_tools_setup.py', '--yes', '--only'] + tools
+    
+    # Run the installation
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        logger.info("Installation output:")
+        print(result.stdout)
+        if result.stderr:
+            logger.error("Installation errors:")
+            print(result.stderr)
+        
+        if result.returncode == 0:
+            logger.info("Installation completed successfully")
+        else:
+            logger.error(f"Installation failed with code {{result.returncode}}")
+            sys.exit(result.returncode)
+    except Exception as e:
+        logger.error(f"Failed to run installation: {{e}}")
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
+'''.format(user=vm_config.user, tools=repr(vm_config.tools))
+        
+        return script
+    
+    def _get_ssh_keys(self, key_paths: List[str]) -> List[str]:
+        """Get SSH public keys from paths, GitHub, or use default"""
+        ssh_keys = []
+        
+        # Try to get default SSH key if none specified
+        if not key_paths:
+            default_key_path = Path.home() / '.ssh' / 'id_rsa.pub'
+            if default_key_path.exists():
+                key_paths = [str(default_key_path)]
+        
+        # Read SSH keys
+        for key_path in key_paths:
+            if key_path.startswith('github:'):
+                # Extract GitHub username
+                github_user = key_path.split(':', 1)[1]
+                keys = self._fetch_github_keys(github_user)
+                ssh_keys.extend(keys)
+            else:
+                key_file = Path(key_path).expanduser()
+                if key_file.exists():
+                    with open(key_file, 'r') as f:
+                        ssh_keys.append(f.read().strip())
+                else:
+                    # Assume it's the key content itself
+                    ssh_keys.append(key_path)
+        
+        return ssh_keys
+    
+    def _fetch_github_keys(self, username: str) -> List[str]:
+        """Fetch public SSH keys from GitHub"""
+        import urllib.request
+        import urllib.error
+        
+        url = f"https://github.com/{username}.keys"
+        try:
+            with urllib.request.urlopen(url) as response:
+                keys_content = response.read().decode('utf-8')
+                # Split by newlines and filter out empty lines
+                keys = [key.strip() for key in keys_content.splitlines() if key.strip()]
+                if keys:
+                    print(f"✓ Fetched {len(keys)} SSH keys from GitHub user '{username}'")
+                else:
+                    print(f"⚠️  No SSH keys found for GitHub user '{username}'")
+                return keys
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                print(f"⚠️  GitHub user '{username}' not found")
+            else:
+                print(f"⚠️  Failed to fetch keys from GitHub: {e}")
+        except Exception as e:
+            print(f"⚠️  Error fetching GitHub keys: {e}")
+        
+        return []
+    
+    def generate_from_template(self, template_name: str, context: Dict[str, Any]) -> str:
+        """Generate content from a Jinja2 template"""
+        template = self.jinja_env.get_template(template_name)
+        return template.render(**context)
+    
+    def create_batch_config(self, vm_configs: List[Any]) -> List[Path]:
+        """Generate cloud-init configs for multiple VMs"""
+        configs = []
+        for vm_config in vm_configs:
+            config_path = self.generate(vm_config)
+            configs.append(config_path)
+        return configs

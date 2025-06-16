@@ -1,0 +1,30 @@
+# Example batch configuration for creating multiple VMs
+# Usage: python3 orbstack_vm_manager.py create-batch --config batch_example.yaml --parallel
+
+vms:
+  # Development environment VM
+  - name: "dev-full"
+    profile: "full"
+    cpus: 4
+    memory: "8G"
+    tools:
+      - docker
+      - minikube
+      - kubectl
+      - terraform
+      - awscli
+      - claude-code
+
+  # Kubernetes testing VM
+  - name: "k8s-test"
+    profile: "k8s-dev"
+    cpus: 4
+    memory: "6G"
+    
+  # Minimal VM for experiments
+  - name: "sandbox"
+    profile: "minimal"
+    cpus: 2
+    memory: "2G"
+    tools:
+      - docker
