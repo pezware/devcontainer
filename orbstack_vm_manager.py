@@ -17,6 +17,7 @@ from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, field
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
+from vm_state_cache import CachedVMStateManager
 
 # Add parent directory to path to import the setup script
 sys.path.append(str(Path(__file__).parent.parent))
@@ -52,9 +53,39 @@ class VMConfig:
         if not self.user:
             if self.github_username:
                 # Sanitize GitHub username for use as Unix username
-                self.user = self.github_username.lower().replace('-', '').replace('_', '')[:32]
+                self.user = self._sanitize_username(self.github_username)
             else:
                 self.user = 'ubuntu'  # Standard Ubuntu cloud image default
+        else:
+            # Validate provided username
+            self.user = self._validate_username(self.user)
+        
+        # Validate VM name
+        self.name = self._validate_vm_name(self.name)
+    
+    def _sanitize_username(self, username: str) -> str:
+        """Sanitize username for Unix compatibility"""
+        import re
+        # Convert to lowercase, remove invalid chars, limit length
+        sanitized = re.sub(r'[^a-z0-9_-]', '', username.lower())[:32]
+        # Ensure it starts with a letter or underscore
+        if sanitized and not re.match(r'^[a-z_]', sanitized):
+            sanitized = 'user_' + sanitized
+        return sanitized or 'ubuntu'
+    
+    def _validate_username(self, username: str) -> str:
+        """Validate username follows Linux username conventions"""
+        import re
+        if not re.match(r'^[a-z_][a-z0-9_-]{0,31}$', username):
+            raise ValueError(f"Invalid username format: {username}")
+        return username
+    
+    def _validate_vm_name(self, name: str) -> str:
+        """Validate VM name follows naming conventions"""
+        import re
+        if not re.match(r'^[a-z][a-z0-9-]{0,62}$', name):
+            raise ValueError(f"Invalid VM name format: {name}")
+        return name
 
 
 @dataclass
@@ -75,37 +106,9 @@ class OrbstackVMManager:
         self.config_dir = config_dir or Path(__file__).parent
         self.profiles_file = self.config_dir / "vm_profiles.yaml"
         self.state_file = self.config_dir / ".vm_state.json"
-        self.vm_states: Dict[str, VMStatus] = {}
-        self._load_state()
+        # Use cached state manager for better performance
+        self.state_manager = CachedVMStateManager(self.state_file)
 
-    def _load_state(self):
-        """Load VM state from disk"""
-        if self.state_file.exists():
-            try:
-                with open(self.state_file, 'r') as f:
-                    data = json.load(f)
-                    for name, info in data.items():
-                        self.vm_states[name] = VMStatus(**info)
-            except Exception as e:
-                logger.warning(f"Failed to load state: {e}")
-
-    def _save_state(self):
-        """Save VM state to disk"""
-        try:
-            data = {}
-            for name, status in self.vm_states.items():
-                data[name] = {
-                    'name': status.name,
-                    'state': status.state,
-                    'ip_address': status.ip_address,
-                    'created_at': status.created_at.isoformat() if status.created_at else None,
-                    'profile': status.profile,
-                    'error': status.error
-                }
-            with open(self.state_file, 'w') as f:
-                json.dump(data, f, indent=2)
-        except Exception as e:
-            logger.error(f"Failed to save state: {e}")
 
     def _run_command(self, cmd: List[str], check: bool = True) -> subprocess.CompletedProcess:
         """Run a command and return the result"""
@@ -141,15 +144,14 @@ class OrbstackVMManager:
         """Create a new Orbstack VM"""
         logger.info(f"Creating VM '{config.name}' with profile '{config.profile}'")
 
-        # Update state
+        # Update state using cached manager
         status = VMStatus(
             name=config.name,
             state="creating",
             created_at=datetime.now(),
             profile=config.profile
         )
-        self.vm_states[config.name] = status
-        self._save_state()
+        self.state_manager.update_state(config.name, status)
 
         try:
             # Load profile if specified
@@ -206,7 +208,8 @@ class OrbstackVMManager:
 
             # Update status
             status.state = "running"
-            self._save_state()
+            self.state_manager.update_state(config.name, status)
+            self.state_manager.sync()  # Ensure state is persisted
 
             logger.info(f"VM '{config.name}' created successfully")
             if status.ip_address:
@@ -223,7 +226,8 @@ class OrbstackVMManager:
             logger.error(f"Failed to create VM '{config.name}': {e}")
             status.state = "error"
             status.error = str(e)
-            self._save_state()
+            self.state_manager.update_state(config.name, status)
+            self.state_manager.sync()
             raise
 
     def _monitor_installation(self, vm_name: str, timeout: int = 600):
@@ -264,31 +268,37 @@ class OrbstackVMManager:
 
                 # Update our state with actual data
                 current_vms = {m['name'] for m in machines}
+                cached_states = self.state_manager.get_all_states()
 
                 for machine in machines:
                     name = machine['name']
-                    if name in self.vm_states:
-                        self.vm_states[name].state = machine.get('state', 'unknown')
-                        self.vm_states[name].ip_address = machine.get('ip_address')
+                    existing_state = self.state_manager.get_state(name)
+                    if existing_state:
+                        existing_state.state = machine.get('state', 'unknown')
+                        existing_state.ip_address = machine.get('ip_address')
+                        self.state_manager.update_state(name, existing_state)
                     else:
                         # VM exists but not in our state
-                        self.vm_states[name] = VMStatus(
+                        new_status = VMStatus(
                             name=name,
                             state=machine.get('state', 'unknown'),
                             ip_address=machine.get('ip_address')
                         )
+                        self.state_manager.update_state(name, new_status)
 
                 # Mark VMs that no longer exist
-                for name in list(self.vm_states.keys()):
+                for name in cached_states:
                     if name not in current_vms:
-                        self.vm_states[name].state = 'deleted'
+                        deleted_state = cached_states[name]
+                        deleted_state.state = 'deleted'
+                        self.state_manager.update_state(name, deleted_state)
 
-                self._save_state()
+                self.state_manager.sync()
 
         except Exception as e:
             logger.error(f"Failed to list VMs from Orbstack: {e}")
 
-        return list(self.vm_states.values())
+        return list(self.state_manager.get_all_states().values())
 
     def destroy_vm(self, name: str, force: bool = False):
         """Destroy a VM"""
@@ -307,9 +317,11 @@ class OrbstackVMManager:
             self._run_command(delete_cmd)
 
             # Update state
-            if name in self.vm_states:
-                self.vm_states[name].state = 'deleted'
-                self._save_state()
+            existing_state = self.state_manager.get_state(name)
+            if existing_state:
+                existing_state.state = 'deleted'
+                self.state_manager.update_state(name, existing_state)
+                self.state_manager.sync()
 
             logger.info(f"VM '{name}' destroyed successfully")
 
@@ -321,17 +333,21 @@ class OrbstackVMManager:
         """Start a stopped VM"""
         logger.info(f"Starting VM '{name}'")
         self._run_command(['orb', 'start', name])
-        if name in self.vm_states:
-            self.vm_states[name].state = 'running'
-            self._save_state()
+        existing_state = self.state_manager.get_state(name)
+        if existing_state:
+            existing_state.state = 'running'
+            self.state_manager.update_state(name, existing_state)
+            self.state_manager.sync()
 
     def stop_vm(self, name: str):
         """Stop a running VM"""
         logger.info(f"Stopping VM '{name}'")
         self._run_command(['orb', 'stop', name])
-        if name in self.vm_states:
-            self.vm_states[name].state = 'stopped'
-            self._save_state()
+        existing_state = self.state_manager.get_state(name)
+        if existing_state:
+            existing_state.state = 'stopped'
+            self.state_manager.update_state(name, existing_state)
+            self.state_manager.sync()
 
     def ssh_to_vm(self, name: str, command: Optional[str] = None):
         """SSH into a VM or run a command"""
