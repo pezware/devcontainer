@@ -165,8 +165,10 @@ RUN mkdir -p \
 COPY configs/ /home/$USERNAME/.config/
 COPY scripts/setup-configs.sh /tmp/setup-configs.sh
 
-# Run configuration setup
+# Run configuration setup (as root)
+USER root
 RUN chmod +x /tmp/setup-configs.sh && /tmp/setup-configs.sh
+USER $USERNAME
 
 # Set up Python environment
 RUN /home/$USERNAME/.local/bin/uv venv /home/$USERNAME/.venvs/default \
