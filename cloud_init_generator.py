@@ -7,6 +7,8 @@ import os
 import yaml
 import base64
 import tempfile
+import shlex
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 from jinja2 import Template, Environment, FileSystemLoader
@@ -95,8 +97,8 @@ class CloudInitGenerator:
                 # Create necessary directories
                 'mkdir -p /home/{}/projects /home/{}/.venvs /home/{}/.local/bin'.format(vm_config.user, vm_config.user, vm_config.user),
                 'chown -R {}:{} /home/{}/projects /home/{}/.venvs /home/{}/.local/bin'.format(vm_config.user, vm_config.user, vm_config.user, vm_config.user, vm_config.user),
-                # Set environment variables
-                *[f'echo "export {k}={v}" >> /etc/environment' for k, v in vm_config.env_vars.items()],
+                # Set environment variables (safely quoted)
+                *[f'echo "export {shlex.quote(k)}={shlex.quote(v)}" >> /etc/environment' for k, v in vm_config.env_vars.items()],
                 # Add Python environment variables
                 'echo "export UV_SYSTEM_PYTHON=1" >> /etc/environment',
                 'echo "export UV_VENV_DIR=/home/{}/.venvs" >> /etc/environment'.format(vm_config.user),
@@ -108,8 +110,8 @@ class CloudInitGenerator:
                 # Install common Python packages
                 'su - {} -c "source /home/{}/.local/bin/env && /home/{}/.venvs/default/bin/uv pip install requests rich click pyyaml jinja2"'.format(vm_config.user, vm_config.user, vm_config.user),
                 # The arm_dev_tools_setup.py is already written to /tmp/ by cloud-init
-                # Run the setup script with selected tools
-                'su - {} -c "cd /home/{} && python3 /home/{}/setup_dev_tools.py"'.format(vm_config.user, vm_config.user, vm_config.user),
+                # Run the setup script with selected tools (safely quoted)
+                f'su - {shlex.quote(vm_config.user)} -c "cd /home/{shlex.quote(vm_config.user)} && python3 /home/{shlex.quote(vm_config.user)}/setup_dev_tools.py"',
                 # Clean up
                 'rm -f /tmp/arm_dev_tools_setup.py',
                 # Signal completion
@@ -243,6 +245,30 @@ if __name__ == "__main__":
             print(f"⚠️  Error fetching GitHub keys: {e}")
 
         return []
+    
+    def _validate_ssh_key_path(self, key_path: str) -> Path:
+        """Validate SSH key path is within allowed directories"""
+        key_file = Path(key_path).expanduser().resolve()
+        
+        # Check if path is within allowed directories
+        if not any(self._is_path_safe(key_file, allowed_dir) for allowed_dir in self.allowed_ssh_dirs):
+            raise ValueError(f"SSH key path outside allowed directories: {key_path}")
+        
+        # Check file permissions (should not be world-readable for private keys)
+        if key_file.exists():
+            mode = key_file.stat().st_mode
+            if mode & 0o044:  # World or group readable
+                print(f"⚠️  Warning: SSH key file has permissive permissions: {key_path}")
+        
+        return key_file
+    
+    def _is_path_safe(self, path: Path, allowed_dir: Path) -> bool:
+        """Check if path is safely within allowed directory"""
+        try:
+            allowed_dir = allowed_dir.expanduser().resolve()
+            return path.is_relative_to(allowed_dir)
+        except (ValueError, OSError):
+            return False
 
     def generate_from_template(self, template_name: str, context: Dict[str, Any]) -> str:
         """Generate content from a Jinja2 template"""

@@ -218,18 +218,25 @@ class TerraformInstaller(ToolInstaller):
     def install(self) -> bool:
         logger.info("Installing Terraform...")
         try:
-            # Add HashiCorp GPG key
-            self.run_command([
-                'wget', '-O-', 'https://apt.releases.hashicorp.com/gpg', '|',
-                'sudo', 'gpg', '--dearmor', '-o', '/usr/share/keyrings/hashicorp-archive-keyring.gpg'
-            ], shell=True)
+            # Add HashiCorp GPG key (using secure subprocess piping)
+            proc1 = subprocess.Popen(['wget', '-O-', 'https://apt.releases.hashicorp.com/gpg'], 
+                                   stdout=subprocess.PIPE)
+            proc2 = subprocess.Popen(['sudo', 'gpg', '--dearmor', '-o', 
+                                    '/usr/share/keyrings/hashicorp-archive-keyring.gpg'],
+                                   stdin=proc1.stdout, stderr=subprocess.PIPE)
+            proc1.stdout.close()
+            _, stderr = proc2.communicate()
+            if proc2.returncode != 0:
+                raise subprocess.CalledProcessError(proc2.returncode, 'gpg key installation', stderr)
 
-            # Add repository
+            # Add repository (using secure subprocess piping)
             lsb_release = subprocess.check_output(['lsb_release', '-cs']).decode().strip()
             repo_line = f"deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com {lsb_release} main"
-            self.run_command([
-                'echo', repo_line, '|', 'sudo', 'tee', '/etc/apt/sources.list.d/hashicorp.list'
-            ], shell=True)
+            proc = subprocess.Popen(['sudo', 'tee', '/etc/apt/sources.list.d/hashicorp.list'],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            proc.communicate(input=repo_line)
+            if proc.returncode != 0:
+                raise subprocess.CalledProcessError(proc.returncode, 'repository addition')
 
             # Update and install
             self.run_command(['sudo', 'apt', 'update'])
@@ -325,8 +332,15 @@ class ClaudeCodeInstaller(ToolInstaller):
             else:
                 logger.info("Node.js not found, installing...")
 
-            # Install Node.js 20 LTS
-            self.run_command(['curl', '-fsSL', 'https://deb.nodesource.com/setup_20.x', '|', 'sudo', '-E', 'bash', '-'], shell=True)
+            # Install Node.js 20 LTS (using secure subprocess piping)
+            proc1 = subprocess.Popen(['curl', '-fsSL', 'https://deb.nodesource.com/setup_20.x'], 
+                                   stdout=subprocess.PIPE)
+            proc2 = subprocess.Popen(['sudo', '-E', 'bash', '-'], 
+                                   stdin=proc1.stdout, stderr=subprocess.PIPE)
+            proc1.stdout.close()
+            _, stderr = proc2.communicate()
+            if proc2.returncode != 0:
+                raise subprocess.CalledProcessError(proc2.returncode, 'Node.js setup', stderr)
             self.run_command(['sudo', 'apt', 'install', '-y', 'nodejs'])
             return True
         except Exception as e:
