@@ -5,9 +5,8 @@
 # Used when --github-username is not specified
 default_github_username: "YOUR_GITHUB_USERNAME"
 
-# Repository containing the arm_dev_tools_setup.py script
-# Update this if you fork the scripts repository
-tools_setup_repo_url: "https://raw.githubusercontent.com/YOUR_USERNAME/scripts/main/arm_dev_tools_setup.py"
+# The arm_dev_tools_setup.py script is now included locally in configs/
+# No external repository needed
 
 # Default values for VM creation
 defaults:
@@ -16,7 +15,7 @@ defaults:
     memory: "4G"
     disk: "20G"
     image: "ubuntu:22.04"
-    user: "devuser"
+    # user: "custom-user"  # Optional: defaults to sanitized github_username or 'ubuntu'
   
 # Security settings
 security:

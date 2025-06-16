@@ -42,10 +42,19 @@ class VMConfig:
     tools: List[str] = field(default_factory=list)
     ssh_keys: List[str] = field(default_factory=list)
     github_username: Optional[str] = None
-    user: str = "devuser"
+    user: Optional[str] = None  # Will be set from github_username if not specified
     hostname: Optional[str] = None
     cloud_init_file: Optional[str] = None
     env_vars: Dict[str, str] = field(default_factory=dict)
+    
+    def __post_init__(self):
+        # If user is not set, use github_username or fallback to 'ubuntu'
+        if not self.user:
+            if self.github_username:
+                # Sanitize GitHub username for use as Unix username
+                self.user = self.github_username.lower().replace('-', '').replace('_', '')[:32]
+            else:
+                self.user = 'ubuntu'  # Standard Ubuntu cloud image default
 
 
 @dataclass

@@ -24,7 +24,7 @@ help:
 	@echo "  make batch         - Create VMs from batch_example.yaml"
 	@echo ""
 	@echo "GitHub SSH keys:"
-	@echo "  Default GitHub user: arbeitandy"
+	@echo "  Default GitHub user: $${DEFAULT_GITHUB_USERNAME:-not set}"
 	@echo "  Override with: GITHUB_USER=your-username make create-full"
 
 # Setup dependencies
@@ -44,20 +44,20 @@ create: setup
 		echo "❌ Error: NAME is required. Usage: make create NAME=myvm PROFILE=full"; \
 		exit 1; \
 	fi
-	@python3 orbstack_vm_manager.py create --name $(NAME) --profile $(or $(PROFILE),full) --github-username $(or $(GITHUB_USER),arbeitandy)
+	@python3 orbstack_vm_manager.py create --name $(NAME) --profile $(or $(PROFILE),full) --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
 
 # Preset VM creations
 create-full: setup
-	@python3 orbstack_vm_manager.py create --name dev-full-$$(date +%s) --profile full --github-username $(or $(GITHUB_USER),arbeitandy)
+	@python3 orbstack_vm_manager.py create --name dev-full-$$(date +%s) --profile full --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
 
 create-k8s: setup
-	@python3 orbstack_vm_manager.py create --name k8s-dev-$$(date +%s) --profile k8s-dev --github-username $(or $(GITHUB_USER),arbeitandy)
+	@python3 orbstack_vm_manager.py create --name k8s-dev-$$(date +%s) --profile k8s-dev --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
 
 create-minimal: setup
-	@python3 orbstack_vm_manager.py create --name minimal-$$(date +%s) --profile minimal --github-username $(or $(GITHUB_USER),arbeitandy)
+	@python3 orbstack_vm_manager.py create --name minimal-$$(date +%s) --profile minimal --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
 
 create-terraform: setup
-	@python3 orbstack_vm_manager.py create --name tf-dev-$$(date +%s) --profile terraform-dev --github-username $(or $(GITHUB_USER),arbeitandy)
+	@python3 orbstack_vm_manager.py create --name tf-dev-$$(date +%s) --profile terraform-dev --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
 
 # Batch creation
 batch: setup
@@ -123,7 +123,7 @@ sync-setup: setup
 	@echo "📤 Syncing setup script to all VMs..."
 	@python3 orbstack_vm_manager.py list --format json | \
 	jq -r '.[] | select(.state == "running") | .name' | \
-	xargs -I {} orb push {} ../arm_dev_tools_setup.py /home/devuser/
+	xargs -I {} sh -c 'user=$$(orb -m {} whoami 2>/dev/null || echo ubuntu) && orb push {} ../arm_dev_tools_setup.py /home/$$user/'
 
 # View logs
 logs: setup

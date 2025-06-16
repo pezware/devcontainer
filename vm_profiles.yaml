@@ -126,8 +126,8 @@ batch_configs:
 
 # Global defaults that apply to all profiles unless overridden
 defaults:
-  user: "devuser"
-  github_username: "arbeitandy"  # Default GitHub username for SSH keys
+  # user: auto-generated from github_username if not specified
+  # github_username: set via --github-username flag or DEFAULT_GITHUB_USERNAME env
   ssh_keys: []  # Can override with specific keys if needed
   env_vars:
     DEBIAN_FRONTEND: "noninteractive"

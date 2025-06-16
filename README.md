@@ -41,10 +41,14 @@ cp .env.example .env
 ```
 
 ### Environment Variables
-- `DEFAULT_GITHUB_USERNAME` - Your GitHub username for SSH key fetching
-- `TOOLS_REPO_URL` - URL to the tools setup script (if you fork it)
+- `DEFAULT_GITHUB_USERNAME` - Your GitHub username for SSH key fetching and VM user creation
 - `MOUNT_AWS_CONFIG` - Whether to mount AWS config (security consideration)
 - `MOUNT_KUBE_CONFIG` - Whether to mount Kubernetes config (security consideration)
+
+### VM User Configuration
+- By default, the VM user is created from your GitHub username (sanitized for Unix compatibility)
+- Falls back to 'ubuntu' if no GitHub username is provided
+- Can be overridden with explicit `--user` flag or in config files
 
 ## 🚀 Quick Start
 
@@ -279,16 +283,17 @@ vms:
 ## 🔑 SSH Access
 
 VMs are configured with:
-- Default user: `devuser` (sudoer without password)
+- Default user: Auto-generated from GitHub username (e.g., `johnsmith` from `john-smith`)
+- Fallback user: `ubuntu` if no GitHub username provided
 - SSH keys: Multiple options:
   - **GitHub keys** (default): Fetches all public keys from `github.com/<username>.keys`
   - **Local keys**: Falls back to `~/.ssh/id_rsa.pub` if no GitHub username
   - **Custom keys**: Specify with `--ssh-keys` parameter
-- Access: `orb shell <vm-name>` or `ssh devuser@<vm-ip>`
+- Access: `orb shell <vm-name>` or `ssh <username>@<vm-ip>`
 
 ### GitHub SSH Keys Feature
 ```bash
-# Use default GitHub user (arbeitandy)
+# Use default GitHub user from environment
 python3 orbstack_vm_manager.py create --name dev-vm --profile full
 
 # Use custom GitHub user

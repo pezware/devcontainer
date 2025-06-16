@@ -35,6 +35,14 @@ class CloudInitGenerator:
 
         # Prepare the setup script
         setup_script = self._generate_setup_script(vm_config)
+        
+        # Load the arm_dev_tools_setup.py script from local file
+        arm_tools_script_path = self.config_dir / "configs" / "arm_dev_tools_setup.py"
+        if arm_tools_script_path.exists():
+            with open(arm_tools_script_path, 'r') as f:
+                arm_tools_content = f.read()
+        else:
+            arm_tools_content = "#!/usr/bin/env python3\nprint('Error: arm_dev_tools_setup.py not found')\nexit(1)"
 
         # Get SSH keys
         ssh_keys = self._get_ssh_keys(vm_config.ssh_keys)
@@ -75,6 +83,12 @@ class CloudInitGenerator:
                     'permissions': '0644',
                     'owner': '{}:{}'.format(vm_config.user, vm_config.user),
                     'content': '\n'.join(vm_config.tools)
+                },
+                {
+                    'path': '/tmp/arm_dev_tools_setup.py',
+                    'permissions': '0755',
+                    'owner': 'root:root',
+                    'content': arm_tools_content
                 }
             ],
             'runcmd': [
@@ -93,13 +107,7 @@ class CloudInitGenerator:
                 'su - {} -c "source /home/{}/.local/bin/env && uv venv /home/{}/.venvs/default"'.format(vm_config.user, vm_config.user, vm_config.user),
                 # Install common Python packages
                 'su - {} -c "source /home/{}/.local/bin/env && /home/{}/.venvs/default/bin/uv pip install requests rich click pyyaml jinja2"'.format(vm_config.user, vm_config.user, vm_config.user),
-                # Download the main setup script
-                'curl -fsSL {} -o /tmp/arm_dev_tools_setup.py || cp /home/{}/arm_dev_tools_setup.py /tmp/arm_dev_tools_setup.py'.format(
-                    os.environ.get('TOOLS_REPO_URL', 'https://raw.githubusercontent.com/YOUR_USERNAME/scripts/main/arm_dev_tools_setup.py'),
-                    vm_config.user
-                ),
-                # Make it executable
-                'chmod +x /tmp/arm_dev_tools_setup.py',
+                # The arm_dev_tools_setup.py is already written to /tmp/ by cloud-init
                 # Run the setup script with selected tools
                 'su - {} -c "cd /home/{} && python3 /home/{}/setup_dev_tools.py"'.format(vm_config.user, vm_config.user, vm_config.user),
                 # Clean up
