@@ -167,7 +167,7 @@ COPY scripts/setup-configs.sh /tmp/setup-configs.sh
 
 # Run configuration setup (as root)
 USER root
-RUN chmod +x /tmp/setup-configs.sh && /tmp/setup-configs.sh
+RUN chmod +x /tmp/setup-configs.sh && USERNAME=$USERNAME /tmp/setup-configs.sh
 USER $USERNAME
 
 # Set up Python environment

@@ -3,7 +3,9 @@
 
 set -e
 
-USER_HOME="/home/devuser"
+# Get username from environment (passed via build arg)
+USERNAME=${USERNAME:-devuser}
+USER_HOME="/home/$USERNAME"
 CONFIG_DIR="$USER_HOME/.config"
 
 echo "🔧 Setting up DevOps container configurations..."
@@ -127,6 +129,6 @@ EOF
 fi
 
 # Set proper ownership
-chown -R devuser:devuser "$USER_HOME"
+chown -R $USERNAME:$USERNAME "$USER_HOME"
 
 echo "✅ Configuration setup complete!"
