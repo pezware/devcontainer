@@ -305,6 +305,77 @@ install_podman_alternative() {
     log_info "Podman socket enabled for Docker API compatibility"
 }
 
+# Install Python dependencies for VM management scripts
+install_python_dependencies() {
+    log_info "Checking Python dependencies for VM management..."
+    
+    # Check if we're in a virtual environment
+    if [[ -n "$VIRTUAL_ENV" ]]; then
+        log_info "Virtual environment detected: $VIRTUAL_ENV"
+        log_warning "Python packages should be installed in your virtual environment"
+        echo
+        echo "To install required packages, run:"
+        echo "  pip install -r requirements.txt"
+        echo
+        echo "Or install individually:"
+        echo "  pip install jinja2 pyyaml rich"
+        echo
+        return 0
+    fi
+    
+    # For system Python, check if packages are already available
+    local missing_packages=()
+    local packages=("jinja2" "yaml" "rich")
+    local package_names=("jinja2" "pyyaml" "rich")
+    
+    for i in "${!packages[@]}"; do
+        if ! python3 -c "import ${packages[$i]}" 2>/dev/null; then
+            missing_packages+=("${package_names[$i]}")
+        fi
+    done
+    
+    if [ ${#missing_packages[@]} -eq 0 ]; then
+        log_success "All Python dependencies are already installed"
+        return 0
+    fi
+    
+    log_info "Missing Python packages: ${missing_packages[*]}"
+    log_info "Installing to user site-packages..."
+    
+    # Ensure pip is installed
+    if ! command_exists pip3; then
+        log_info "Installing pip3..."
+        case $DISTRO in
+            ubuntu|debian)
+                sudo apt install -y python3-pip
+                ;;
+            fedora)
+                sudo dnf install -y python3-pip
+                ;;
+            centos|rhel)
+                sudo yum install -y python3-pip
+                ;;
+            arch)
+                sudo pacman -S --noconfirm python-pip
+                ;;
+        esac
+    fi
+    
+    # Install missing packages
+    for package in "${missing_packages[@]}"; do
+        log_info "Installing Python package: $package"
+        if pip3 install --user "$package" >/dev/null 2>&1; then
+            log_success "Installed $package"
+        else
+            log_warning "Failed to install $package"
+        fi
+    done
+    
+    echo
+    log_info "Note: If you use virtual environments, install packages there instead:"
+    echo "  pip install -r requirements.txt"
+}
+
 # Verify installation
 verify_installation() {
     log_info "Verifying installation..."
@@ -445,6 +516,7 @@ main() {
     
     install_vscode
     install_vscode_extensions
+    install_python_dependencies
     
     # Optional: Install Kubernetes tools
     install_kubernetes_tools

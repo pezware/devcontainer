@@ -6,7 +6,6 @@ Orbstack VM Manager - Automated VM provisioning with development tools
 import os
 import sys
 import json
-import yaml
 import time
 import asyncio
 import logging
@@ -17,6 +16,35 @@ from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, field
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
+
+# Check for required dependencies before importing
+def check_dependencies():
+    missing = []
+    dependencies = {
+        'yaml': 'pyyaml',
+        'jinja2': 'jinja2',
+        'rich': 'rich'
+    }
+    
+    for module, package in dependencies.items():
+        try:
+            __import__(module)
+        except ImportError:
+            missing.append(package)
+    
+    if missing:
+        print(f"\n❌ Missing required Python packages: {', '.join(missing)}")
+        print("\nTo install, run one of these commands:")
+        print(f"  pip install {' '.join(missing)}")
+        print("  pip install -r requirements.txt")
+        print("\nIf you're using a virtual environment, make sure it's activated.")
+        sys.exit(1)
+
+# Check dependencies before proceeding
+check_dependencies()
+
+# Now import the modules
+import yaml
 from vm_state_cache import CachedVMStateManager
 
 # Add parent directory to path to import the setup script
@@ -178,9 +206,7 @@ class OrbstackVMManager:
 
             # Create the VM
             create_cmd = [
-                'orb', 'create', config.image, config.name,
-                '--cpus', str(config.cpus),
-                '--memory', config.memory,
+                'orb', 'create', config.image, config.name
             ]
 
             # Add cloud-init if generated
@@ -188,6 +214,7 @@ class OrbstackVMManager:
                 create_cmd.extend(['--user-data', str(cloud_init_path)])
 
             logger.info(f"Creating VM with command: {' '.join(create_cmd)}")
+            logger.info(f"Note: Orbstack will use default resources. Requested: {config.cpus} CPUs, {config.memory} memory")
             self._run_command(create_cmd)
 
             # Wait for VM to be ready

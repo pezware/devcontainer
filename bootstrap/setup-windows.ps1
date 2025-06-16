@@ -195,9 +195,7 @@ function Install-VSCodeExtensions {
         "ms-vscode-remote.remote-containers",
         "ms-vscode-remote.remote-wsl",
         "ms-vscode.remote-explorer",
-        "ms-vscode.vscode-json",
         "redhat.vscode-yaml",
-        "ms-vscode.dockerfile",
         "ms-azuretools.vscode-docker"
     )
     
@@ -244,6 +242,42 @@ function Install-AdditionalTools {
             catch {
                 Write-ColoredOutput "Failed to install $tool" "Warning"
             }
+        }
+    }
+}
+
+# Install Python dependencies for VM management scripts
+function Install-PythonDependencies {
+    Write-ColoredOutput "Installing Python dependencies for VM management..." "Info"
+    
+    # Check if pip is available
+    if (!(Test-Command "pip3")) {
+        if (!(Test-Command "pip")) {
+            Write-ColoredOutput "pip not found, trying to install..." "Warning"
+            python -m ensurepip --upgrade
+        }
+    }
+    
+    # Install required Python packages
+    $pythonPackages = @(
+        "jinja2",    # Template engine for cloud-init
+        "pyyaml",    # YAML parsing for configurations
+        "rich"       # Better terminal output
+    )
+    
+    foreach ($package in $pythonPackages) {
+        Write-ColoredOutput "Installing Python package: $package" "Info"
+        try {
+            if (Test-Command "pip3") {
+                pip3 install --user $package 2>$null
+            }
+            else {
+                pip install --user $package 2>$null
+            }
+            Write-ColoredOutput "Installed $package" "Success"
+        }
+        catch {
+            Write-ColoredOutput "Failed to install $package" "Warning"
         }
     }
 }
@@ -372,6 +406,7 @@ function Main {
         Install-VSCode
         Install-VSCodeExtensions
         Install-AdditionalTools
+        Install-PythonDependencies
         
         if (Test-Installation) {
             Show-NextSteps

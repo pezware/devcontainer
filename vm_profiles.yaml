@@ -15,8 +15,8 @@ profiles:
   # Full development environment
   full:
     description: "Complete development environment with all tools"
-    cpus: 4
-    memory: "8G"
+    cpus: 2
+    memory: "4G"
     disk: "50G"
     image: "ubuntu:24.04"
     tools:
@@ -30,8 +30,8 @@ profiles:
   # Kubernetes development environment
   k8s-dev:
     description: "Kubernetes-focused development environment"
-    cpus: 4
-    memory: "6G"
+    cpus: 2
+    memory: "3G"
     disk: "30G"
     image: "ubuntu:24.04"
     tools:
@@ -63,8 +63,8 @@ profiles:
   # AI/ML development environment
   ai-dev:
     description: "AI/ML development with Claude Code"
-    cpus: 4
-    memory: "8G"
+    cpus: 2
+    memory: "4G"
     disk: "40G"
     image: "ubuntu:24.04"
     tools:
@@ -85,8 +85,8 @@ profiles:
   # Performance testing profile
   perf-test:
     description: "High-performance VM for testing"
-    cpus: 8
-    memory: "16G"
+    cpus: 4
+    memory: "4G"
     disk: "100G"
     image: "ubuntu:24.04"
     tools:

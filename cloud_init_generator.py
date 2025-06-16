@@ -32,9 +32,6 @@ class CloudInitGenerator:
 
     def generate(self, vm_config) -> Path:
         """Generate cloud-init configuration for a VM"""
-        # Load the base template
-        template_content = self._get_base_template()
-
         # Prepare the setup script
         setup_script = self._generate_setup_script(vm_config)
         
@@ -48,6 +45,18 @@ class CloudInitGenerator:
 
         # Get SSH keys
         ssh_keys = self._get_ssh_keys(vm_config.ssh_keys)
+        
+        # Calculate resource limits
+        cpu_limit = None
+        memory_limit = None
+        
+        # Convert CPU count to percentage (100% per CPU)
+        if hasattr(vm_config, 'cpus') and vm_config.cpus:
+            cpu_limit = vm_config.cpus * 100
+            
+        # Keep memory as-is (e.g., "4G", "8G")
+        if hasattr(vm_config, 'memory') and vm_config.memory:
+            memory_limit = vm_config.memory
 
         # Build cloud-init data
         cloud_init_data = {
@@ -91,6 +100,15 @@ class CloudInitGenerator:
                     'permissions': '0755',
                     'owner': 'root:root',
                     'content': arm_tools_content
+                },
+                {
+                    'path': '/home/{}/.vm_resources.conf'.format(vm_config.user),
+                    'permissions': '0644',
+                    'owner': '{}:{}'.format(vm_config.user, vm_config.user),
+                    'content': '# VM Resource Configuration\nVM_CPUS={}\nVM_MEMORY={}\n'.format(
+                        vm_config.cpus,
+                        vm_config.memory.rstrip('G') + '000' if vm_config.memory.endswith('G') else vm_config.memory
+                    )
                 }
             ],
             'runcmd': [
@@ -114,6 +132,11 @@ class CloudInitGenerator:
                 f'su - {shlex.quote(vm_config.user)} -c "cd /home/{shlex.quote(vm_config.user)} && python3 /home/{shlex.quote(vm_config.user)}/setup_dev_tools.py"',
                 # Clean up
                 'rm -f /tmp/arm_dev_tools_setup.py',
+                # If minikube was installed, start it with the configured resources
+                'if command -v minikube >/dev/null 2>&1 && [ -f /home/{}/.vm_resources.conf ]; then '.format(vm_config.user) +
+                'source /home/{}/.vm_resources.conf && '.format(vm_config.user) +
+                'su - {} -c "minikube start --driver=docker --cpus=${{VM_CPUS:-2}} --memory=${{VM_MEMORY:-2048}}" || true; '.format(vm_config.user) +
+                'fi',
                 # Signal completion
                 'echo "Cloud-init setup completed" > /var/log/cloud-init-complete'
             ]
