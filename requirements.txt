@@ -1,0 +1,4 @@
+# Python dependencies for VM management scripts
+jinja2>=3.0.0
+pyyaml>=6.0
+rich>=10.0.0

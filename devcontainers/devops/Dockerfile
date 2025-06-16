@@ -1,7 +1,7 @@
 # DevOps Development Container
-# Based on Ubuntu 22.04 with comprehensive DevOps tooling
+# Based on Ubuntu 24.04 with comprehensive DevOps tooling
 
-FROM ubuntu:22.04
+FROM ubuntu:24.04
 
 # Prevent interactive prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive
@@ -50,23 +50,35 @@ RUN apt-get update && apt-get install -y \
     # Terminal tools
     tmux \
     screen \
-    zsh \
     # Modern CLI tools
     ripgrep \
     fd-find \
     bat \
-    exa \
+    eza \
     # Process tools
-    ps misc \
+    psmisc \
     procps \
     && rm -rf /var/lib/apt/lists/*
 
-# Create user
-RUN groupadd --gid $USER_GID $USERNAME \
-    && useradd --uid $USER_UID --gid $USER_GID -m $USERNAME \
-    && echo "$USERNAME:$USERNAME" | chpasswd \
-    && usermod -aG sudo $USERNAME \
-    && echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+# Create user (handle existing GID/UID conflicts)
+RUN set -e; \
+    # Check if UID 1000 exists and get available UID
+    if id -u 1000 > /dev/null 2>&1; then \
+        ACTUAL_UID=$(awk -F: 'BEGIN{uid=1001} {if($3>=uid && $3<60000) uid=$3+1} END{print uid}' /etc/passwd); \
+    else \
+        ACTUAL_UID=$USER_UID; \
+    fi; \
+    # Create group if it doesn't exist
+    if ! getent group $USER_GID > /dev/null 2>&1; then \
+        groupadd --gid $USER_GID $USERNAME; \
+    fi; \
+    # Create user with available UID
+    if ! id -u $USERNAME > /dev/null 2>&1; then \
+        useradd --uid $ACTUAL_UID --gid $USER_GID -m $USERNAME; \
+        echo "$USERNAME:$USERNAME" | chpasswd; \
+    fi; \
+    usermod -aG sudo $USERNAME || true; \
+    echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
 # Install modern tools
 RUN curl -fsSL https://github.com/junegunn/fzf/releases/download/0.44.1/fzf-0.44.1-linux_amd64.tar.gz | tar -xz -C /usr/local/bin
@@ -123,17 +135,8 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | d
     && apt-get install -y gh \
     && rm -rf /var/lib/apt/lists/*
 
-# Install additional K8s tools
-RUN curl -sS https://webinstall.dev/k9s | bash \
-    && mv ~/.local/bin/k9s /usr/local/bin/ \
-    && curl -L https://github.com/wercker/stern/releases/latest/download/stern_linux_$(dpkg --print-architecture) -o /usr/local/bin/stern \
-    && chmod +x /usr/local/bin/stern
-
-# Install Neovim (latest)
-RUN curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux64.tar.gz \
-    && tar -C /opt -xzf nvim-linux64.tar.gz \
-    && ln -s /opt/nvim-linux64/bin/nvim /usr/local/bin/nvim \
-    && rm nvim-linux64.tar.gz
+# Install Neovim from apt (stable version)
+RUN apt-get update && apt-get install -y neovim && rm -rf /var/lib/apt/lists/*
 
 # Install uv (fast Python package manager)
 USER $USERNAME
@@ -141,9 +144,12 @@ WORKDIR /home/$USERNAME
 
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Set up shell and tools
-RUN sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended \
-    && curl -sS https://starship.rs/install.sh | sh -s -- --yes
+# Set up basic shell aliases and configuration
+RUN echo 'alias ll="ls -la"' >> /home/$USERNAME/.bashrc \
+    && echo 'alias k="kubectl"' >> /home/$USERNAME/.bashrc \
+    && echo 'alias tf="terraform"' >> /home/$USERNAME/.bashrc \
+    && echo 'alias dc="docker-compose"' >> /home/$USERNAME/.bashrc \
+    && echo 'export PATH="/home/$USERNAME/.local/bin:$PATH"' >> /home/$USERNAME/.bashrc
 
 # Create common directories
 RUN mkdir -p \
@@ -159,12 +165,15 @@ RUN mkdir -p \
 COPY configs/ /home/$USERNAME/.config/
 COPY scripts/setup-configs.sh /tmp/setup-configs.sh
 
-# Run configuration setup
-RUN chmod +x /tmp/setup-configs.sh && /tmp/setup-configs.sh
+# Run configuration setup (as root)
+USER root
+RUN chmod +x /tmp/setup-configs.sh && USERNAME=$USERNAME /tmp/setup-configs.sh
+USER $USERNAME
 
 # Set up Python environment
 RUN /home/$USERNAME/.local/bin/uv venv /home/$USERNAME/.venvs/default \
-    && /home/$USERNAME/.venvs/default/bin/uv pip install \
+    && /home/$USERNAME/.local/bin/uv pip install \
+        --python /home/$USERNAME/.venvs/default/bin/python \
         requests \
         rich \
         click \
@@ -174,9 +183,8 @@ RUN /home/$USERNAME/.local/bin/uv venv /home/$USERNAME/.venvs/default \
         kubernetes \
         terraform-compliance
 
-# Set default shell
+# Set default shell to bash (already default)
 USER root
-RUN chsh -s /bin/zsh $USERNAME
 
 # Add local bin to PATH
 ENV PATH="/home/$USERNAME/.local/bin:$PATH"
@@ -186,4 +194,4 @@ USER $USERNAME
 WORKDIR /home/$USERNAME/workspace
 
 # Default command
-CMD ["/bin/zsh"]
+CMD ["/bin/bash"]

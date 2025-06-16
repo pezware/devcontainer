@@ -9,8 +9,6 @@ A comprehensive DevOps development environment in a container with all essential
 - **Terraform** - Infrastructure as Code
 - **kubectl** - Kubernetes CLI
 - **Helm** - Kubernetes package manager
-- **k9s** - Kubernetes cluster management
-- **stern** - Multi-pod log tailing
 
 ### Cloud CLIs
 - **AWS CLI v2** - Amazon Web Services
@@ -25,10 +23,9 @@ A comprehensive DevOps development environment in a container with all essential
 - **Node.js** support (via base system)
 
 ### Terminal & Shell
-- **Zsh** with Oh My Zsh
-- **Starship** prompt
+- **Bash** with helpful aliases
 - **tmux** - Terminal multiplexer
-- Modern CLI tools: **bat**, **exa**, **ripgrep**, **fd**, **fzf**
+- Modern CLI tools: **bat**, **eza**, **ripgrep**, **fd**
 
 ## 🚀 Quick Start
 
@@ -64,7 +61,7 @@ cd devcontainers/devops
 docker-compose up -d
 
 # Shell into container
-docker-compose exec devops zsh
+docker-compose exec devops bash
 ```
 
 ## 📋 Available Commands
@@ -198,7 +195,7 @@ kctx production
 
 # Check cluster
 kubectl get nodes
-k9s  # Interactive cluster management
+kubectl get pods -A
 ```
 
 ### Multi-Cloud Development

@@ -14,7 +14,7 @@ defaults:
     cpus: 2
     memory: "4G"
     disk: "20G"
-    image: "ubuntu:22.04"
+    image: "ubuntu:24.04"
     # user: "custom-user"  # Optional: defaults to sanitized github_username or 'ubuntu'
   
 # Security settings

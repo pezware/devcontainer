@@ -300,7 +300,7 @@ class ValidatedVMConfig:
     cpus: int = field(default=2)
     memory: str = field(default="4G")
     disk: str = field(default="20G")
-    image: str = field(default="ubuntu:22.04")
+    image: str = field(default="ubuntu:24.04")
     tools: List[str] = field(default_factory=list)
     ssh_keys: List[str] = field(default_factory=list)
     github_username: Optional[str] = None
