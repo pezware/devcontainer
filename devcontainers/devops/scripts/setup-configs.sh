@@ -128,7 +128,9 @@ autocmd FileType terraform setlocal ts=2 sts=2 sw=2 expandtab
 EOF
 fi
 
-# Set proper ownership
-chown -R $USERNAME:$USERNAME "$USER_HOME"
+# Set proper ownership (use numeric GID since group name might not match username)
+USER_UID=$(id -u $USERNAME)
+USER_GID=$(id -g $USERNAME)
+chown -R $USER_UID:$USER_GID "$USER_HOME"
 
 echo "✅ Configuration setup complete!"
