@@ -23,10 +23,9 @@ A comprehensive DevOps development environment in a container with all essential
 - **Node.js** support (via base system)
 
 ### Terminal & Shell
-- **Zsh** with Oh My Zsh
-- **Starship** prompt
+- **Bash** with helpful aliases
 - **tmux** - Terminal multiplexer
-- Modern CLI tools: **bat**, **eza**, **ripgrep**, **fd**, **fzf**
+- Modern CLI tools: **bat**, **eza**, **ripgrep**, **fd**
 
 ## 🚀 Quick Start
 
@@ -62,7 +61,7 @@ cd devcontainers/devops
 docker-compose up -d
 
 # Shell into container
-docker-compose exec devops zsh
+docker-compose exec devops bash
 ```
 
 ## 📋 Available Commands

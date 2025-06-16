@@ -287,7 +287,7 @@ class DockerBackend(ContainerBackend):
     def shell(self) -> bool:
         """Shell into container"""
         return self._run_command([
-            'docker', 'exec', '-it', self.config.name, '/bin/zsh'
+            'docker', 'exec', '-it', self.config.name, '/bin/bash'
         ], interactive=True)
 
     def stop(self) -> bool:

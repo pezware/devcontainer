@@ -50,7 +50,6 @@ RUN apt-get update && apt-get install -y \
     # Terminal tools
     tmux \
     screen \
-    zsh \
     # Modern CLI tools
     ripgrep \
     fd-find \
@@ -145,9 +144,12 @@ WORKDIR /home/$USERNAME
 
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Set up shell and tools
-RUN sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended \
-    && curl -sS https://starship.rs/install.sh | sh -s -- --yes
+# Set up basic shell aliases and configuration
+RUN echo 'alias ll="ls -la"' >> /home/$USERNAME/.bashrc \
+    && echo 'alias k="kubectl"' >> /home/$USERNAME/.bashrc \
+    && echo 'alias tf="terraform"' >> /home/$USERNAME/.bashrc \
+    && echo 'alias dc="docker-compose"' >> /home/$USERNAME/.bashrc \
+    && echo 'export PATH="/home/$USERNAME/.local/bin:$PATH"' >> /home/$USERNAME/.bashrc
 
 # Create common directories
 RUN mkdir -p \
@@ -178,9 +180,8 @@ RUN /home/$USERNAME/.local/bin/uv venv /home/$USERNAME/.venvs/default \
         kubernetes \
         terraform-compliance
 
-# Set default shell
+# Set default shell to bash (already default)
 USER root
-RUN chsh -s /bin/zsh $USERNAME
 
 # Add local bin to PATH
 ENV PATH="/home/$USERNAME/.local/bin:$PATH"
@@ -190,4 +191,4 @@ USER $USERNAME
 WORKDIR /home/$USERNAME/workspace
 
 # Default command
-CMD ["/bin/zsh"]
+CMD ["/bin/bash"]
