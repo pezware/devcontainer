@@ -28,7 +28,7 @@ A comprehensive DevOps development environment in a container with all essential
 - **Zsh** with Oh My Zsh
 - **Starship** prompt
 - **tmux** - Terminal multiplexer
-- Modern CLI tools: **bat**, **exa**, **ripgrep**, **fd**, **fzf**
+- Modern CLI tools: **bat**, **eza**, **ripgrep**, **fd**, **fzf**
 
 ## 🚀 Quick Start
 

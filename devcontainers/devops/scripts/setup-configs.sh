@@ -55,8 +55,8 @@ if [ -d "$HOME/.venvs/default" ]; then
 fi
 
 # Aliases
-alias ll="exa -la"
-alias ls="exa"
+alias ll="eza -la"
+alias ls="eza"
 alias cat="bat"
 alias find="fd"
 alias grep="rg"

@@ -55,18 +55,23 @@ RUN apt-get update && apt-get install -y \
     ripgrep \
     fd-find \
     bat \
-    exa \
+    eza \
     # Process tools
-    ps misc \
+    psmisc \
     procps \
     && rm -rf /var/lib/apt/lists/*
 
-# Create user
-RUN groupadd --gid $USER_GID $USERNAME \
-    && useradd --uid $USER_UID --gid $USER_GID -m $USERNAME \
-    && echo "$USERNAME:$USERNAME" | chpasswd \
-    && usermod -aG sudo $USERNAME \
-    && echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+# Create user (handle existing GID/UID)
+RUN set -e; \
+    if ! getent group $USER_GID > /dev/null 2>&1; then \
+        groupadd --gid $USER_GID $USERNAME; \
+    fi; \
+    if ! id -u $USERNAME > /dev/null 2>&1; then \
+        useradd --uid $USER_UID --gid $USER_GID -m $USERNAME; \
+        echo "$USERNAME:$USERNAME" | chpasswd; \
+    fi; \
+    usermod -aG sudo $USERNAME || true; \
+    echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
 # Install modern tools
 RUN curl -fsSL https://github.com/junegunn/fzf/releases/download/0.44.1/fzf-0.44.1-linux_amd64.tar.gz | tar -xz -C /usr/local/bin

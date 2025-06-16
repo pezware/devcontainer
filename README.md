@@ -30,6 +30,11 @@ Cross-platform development environment automation with support for multiple cont
 
 ## 🚀 Quick Start
 
+### Understanding the Options
+- **OrbStack VMs**: Full Ubuntu VMs with cloud-init provisioning (macOS only)
+- **Dev Containers**: Docker-based development environments (all platforms)
+- **Bootstrap**: Install tools directly on your host machine
+
 ### Prerequisites
 ```bash
 # Clone the repository
@@ -57,12 +62,20 @@ python3 quick_create.py
 
 # Create with specific profile
 python3 orbstack_vm_manager.py create --name dev-vm --profile full
+
+# SSH into the VM
+python3 orbstack_vm_manager.py ssh --name dev-vm
+# Or simply: orb shell dev-vm
 ```
 
-### Option 3: Use Dev Containers (All Platforms)
+### Option 3: Use Dev Containers (Docker-based, All Platforms)
 ```bash
-cd devcontainers/devops
-code .  # VS Code will prompt to open in container
+# Method 1: VS Code Dev Container (recommended)
+code devcontainers/devops  # VS Code will prompt to open in container
+
+# Method 2: Standalone Docker container (run from project root)
+python3 devcontainers/devops/devops-container.py create  # Build and create container
+python3 devcontainers/devops/devops-container.py shell   # Enter the container
 ```
 
 ## 🎯 VM Profiles
@@ -91,6 +104,7 @@ python3 orbstack_vm_manager.py stop --name dev-vm
 
 # SSH into VM
 python3 orbstack_vm_manager.py ssh --name dev-vm
+# Or use: orb shell dev-vm
 
 # Destroy VM
 python3 orbstack_vm_manager.py destroy --name dev-vm

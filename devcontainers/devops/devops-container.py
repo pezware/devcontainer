@@ -7,6 +7,7 @@ Manage DevOps development containers with cross-platform support
 import os
 import sys
 import json
+import yaml
 import subprocess
 import argparse
 import platform
@@ -21,9 +22,34 @@ class ContainerConfig:
     name: str = "devops-dev"
     image: str = "devops-container:latest"
     workspace: str = ""
+    username: str = ""
     mounts: List[str] = None
     ports: List[str] = None
     env_vars: Dict[str, str] = None
+    
+    def __post_init__(self):
+        # Set default username from environment or config
+        if not self.username:
+            # Try to get from environment
+            self.username = os.environ.get('DEFAULT_GITHUB_USERNAME', '')
+            
+            # If not in environment, try config.yaml
+            if not self.username:
+                config_path = Path(__file__).parent.parent.parent / 'config.yaml'
+                if config_path.exists():
+                    try:
+                        with open(config_path, 'r') as f:
+                            config = yaml.safe_load(f)
+                            self.username = config.get('default_github_username', '')
+                    except Exception:
+                        pass
+            
+            # Sanitize GitHub username for Unix compatibility
+            if self.username and self.username != 'YOUR_GITHUB_USERNAME':
+                self.username = self.username.lower().replace('-', '')
+            else:
+                # Fall back to 'devuser'
+                self.username = 'devuser'
 
 
 class Platform:
@@ -184,7 +210,16 @@ class OrbstackBackend(ContainerBackend):
 
     def build(self) -> bool:
         """Build using Docker but run with Orbstack"""
-        return self._run_command(['docker', 'build', '-t', self.config.image, '.'])
+        # Get the directory containing this script (and the Dockerfile)
+        script_dir = Path(__file__).parent.absolute()
+        build_args = ['docker', 'build', '-t', self.config.image]
+        
+        # Add username build arg if not default
+        if self.config.username and self.config.username != 'devuser':
+            build_args.extend(['--build-arg', f'USERNAME={self.config.username}'])
+            
+        build_args.append(str(script_dir))
+        return self._run_command(build_args)
 
     def run(self) -> bool:
         """Run container with Orbstack"""
@@ -233,7 +268,16 @@ class DockerBackend(ContainerBackend):
 
     def build(self) -> bool:
         """Build the container image"""
-        return self._run_command(['docker', 'build', '-t', self.config.image, '.'])
+        # Get the directory containing this script (and the Dockerfile)
+        script_dir = Path(__file__).parent.absolute()
+        build_args = ['docker', 'build', '-t', self.config.image]
+        
+        # Add username build arg if not default
+        if self.config.username and self.config.username != 'devuser':
+            build_args.extend(['--build-arg', f'USERNAME={self.config.username}'])
+            
+        build_args.append(str(script_dir))
+        return self._run_command(build_args)
 
     def run(self) -> bool:
         """Run the container"""
