@@ -1,18 +1,19 @@
 # Orbstack VM Automation Makefile
 
-.PHONY: help create create-full create-k8s create-minimal list destroy-all quick setup
+.PHONY: help create create-full create-k8s create-minimal create-web-terminal list destroy-all quick setup
 
 # Default target
 help:
 	@echo "🚀 Orbstack VM Automation"
 	@echo ""
 	@echo "Quick commands:"
-	@echo "  make quick          - Interactive VM creation"
-	@echo "  make create-full    - Create VM with all tools"
-	@echo "  make create-k8s     - Create Kubernetes dev VM"
-	@echo "  make create-minimal - Create minimal VM"
-	@echo "  make list          - List all VMs"
-	@echo "  make destroy-all   - Destroy all managed VMs"
+	@echo "  make quick              - Interactive VM creation"
+	@echo "  make create-full        - Create VM with all tools"
+	@echo "  make create-k8s         - Create Kubernetes dev VM"
+	@echo "  make create-minimal     - Create minimal VM"
+	@echo "  make create-web-terminal - Create browser-accessible terminal VM"
+	@echo "  make list               - List all VMs"
+	@echo "  make destroy-all        - Destroy all managed VMs"
 	@echo ""
 	@echo "Advanced usage:"
 	@echo "  make create NAME=myvm PROFILE=full"
@@ -58,6 +59,18 @@ create-minimal: setup
 
 create-terraform: setup
 	@python3 orbstack_vm_manager.py create --name tf-dev-$$(date +%s) --profile terraform-dev --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
+
+create-web-terminal: setup
+	@VM_NAME=web-$$(date +%s); \
+	python3 orbstack_vm_manager.py create --name $$VM_NAME --profile web-terminal --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME)); \
+	echo ""; \
+	echo "🌐 Access your web terminal at: http://$$VM_NAME.orb.local:7681"
+
+create-web-terminal-full: setup
+	@VM_NAME=webfull-$$(date +%s); \
+	python3 orbstack_vm_manager.py create --name $$VM_NAME --profile web-terminal-full --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME)); \
+	echo ""; \
+	echo "🌐 Access your web terminal at: http://$$VM_NAME.orb.local:7681"
 
 # Batch creation
 batch: setup

@@ -306,6 +306,71 @@ class AWSCLIInstaller(ToolInstaller):
             return False
 
 
+class TtydInstaller(ToolInstaller):
+    """ttyd web terminal installation handler"""
+
+    def check_installed(self) -> Tuple[bool, Optional[str]]:
+        try:
+            result = self.run_command(['ttyd', '--version'], check=False)
+            if result.returncode == 0:
+                version = result.stdout.strip()
+                return True, version
+        except Exception:
+            pass
+        return False, None
+
+    def install(self) -> bool:
+        logger.info("Installing ttyd (web terminal)...")
+        try:
+            arch = platform.machine()
+            if arch == 'aarch64':
+                arch = 'aarch64'
+            elif arch == 'x86_64':
+                arch = 'x86_64'
+            else:
+                logger.error(f"Unsupported architecture for ttyd: {arch}")
+                return False
+
+            # Get latest release from GitHub
+            result = self.run_command([
+                'curl', '-s', 'https://api.github.com/repos/tsl0922/ttyd/releases/latest'
+            ])
+            import json
+            release_data = json.loads(result.stdout)
+
+            # Find the right asset for our architecture
+            download_url = None
+            for asset in release_data.get('assets', []):
+                asset_name = asset.get('name', '')
+                if f'ttyd.{arch}' in asset_name:
+                    download_url = asset.get('browser_download_url')
+                    break
+
+            if not download_url:
+                # Fallback to direct download
+                tag_name = release_data.get('tag_name', '1.7.7')
+                download_url = f"https://github.com/tsl0922/ttyd/releases/download/{tag_name}/ttyd.{arch}"
+
+            # Download and install
+            self.run_command(['curl', '-L', download_url, '-o', '/tmp/ttyd'])
+            self.run_command(['sudo', 'install', '-m', '755', '/tmp/ttyd', '/usr/local/bin/ttyd'])
+            os.remove('/tmp/ttyd')
+
+            logger.info("ttyd installed successfully")
+            logger.info("Start with: ttyd -p 7681 bash")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to install ttyd: {e}")
+            return False
+
+    def uninstall(self) -> bool:
+        try:
+            self.run_command(['sudo', 'rm', '-f', '/usr/local/bin/ttyd'])
+            return True
+        except Exception:
+            return False
+
+
 class ClaudeCodeInstaller(ToolInstaller):
     """Claude Code installation handler"""
 
@@ -381,6 +446,7 @@ class DevToolsSetup:
         'kubectl': KubectlInstaller,
         'terraform': TerraformInstaller,
         'awscli': AWSCLIInstaller,
+        'ttyd': TtydInstaller,
         'claude-code': ClaudeCodeInstaller,
     }
 

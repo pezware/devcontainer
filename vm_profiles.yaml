@@ -94,6 +94,38 @@ profiles:
       - minikube
       - kubectl
 
+  # Web terminal profile - browser-accessible development environment
+  web-terminal:
+    description: "Browser-accessible terminal via ttyd on port 7681"
+    cpus: 2
+    memory: "2G"
+    disk: "20G"
+    image: "ubuntu:24.04"
+    tools:
+      - ttyd
+    ttyd:
+      port: 7681
+      autostart: true
+      shell: "/bin/bash"
+
+  # Full web-terminal with all dev tools
+  web-terminal-full:
+    description: "Full dev environment with browser terminal"
+    cpus: 2
+    memory: "4G"
+    disk: "50G"
+    image: "ubuntu:24.04"
+    tools:
+      - docker
+      - ttyd
+      - terraform
+      - awscli
+      - claude-code
+    ttyd:
+      port: 7681
+      autostart: true
+      shell: "/bin/bash"
+
 # Batch configurations for creating multiple VMs at once
 batch_configs:
   dev_cluster:

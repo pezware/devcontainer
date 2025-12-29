@@ -23,6 +23,13 @@ class CloudInitGenerator:
         self.output_dir = self.config_dir / ".cloud-init"
         self.output_dir.mkdir(exist_ok=True)
 
+        # Allowed directories for SSH key paths (security measure)
+        self.allowed_ssh_dirs = [
+            Path.home() / '.ssh',
+            Path('/etc/ssh'),
+            self.config_dir / 'keys',
+        ]
+
         # Setup Jinja2 environment
         self.jinja_env = Environment(
             loader=FileSystemLoader(str(self.templates_dir)),
@@ -34,7 +41,7 @@ class CloudInitGenerator:
         """Generate cloud-init configuration for a VM"""
         # Prepare the setup script
         setup_script = self._generate_setup_script(vm_config)
-        
+
         # Load the arm_dev_tools_setup.py script from local file
         arm_tools_script_path = self.config_dir / "configs" / "arm_dev_tools_setup.py"
         if arm_tools_script_path.exists():
@@ -45,6 +52,10 @@ class CloudInitGenerator:
 
         # Get SSH keys
         ssh_keys = self._get_ssh_keys(vm_config.ssh_keys)
+
+        # Check for ttyd configuration
+        ttyd_config = getattr(vm_config, 'ttyd', None)
+        ttyd_enabled = 'ttyd' in getattr(vm_config, 'tools', [])
         
         # Calculate resource limits
         cpu_limit = None
@@ -82,35 +93,7 @@ class CloudInitGenerator:
                 'python3-venv',
                 'python3-dev'
             ],
-            'write_files': [
-                {
-                    'path': '/home/{}/setup_dev_tools.py'.format(vm_config.user),
-                    'permissions': '0755',
-                    'owner': '{}:{}'.format(vm_config.user, vm_config.user),
-                    'content': setup_script
-                },
-                {
-                    'path': '/home/{}/tools_to_install.txt'.format(vm_config.user),
-                    'permissions': '0644',
-                    'owner': '{}:{}'.format(vm_config.user, vm_config.user),
-                    'content': '\n'.join(vm_config.tools)
-                },
-                {
-                    'path': '/tmp/arm_dev_tools_setup.py',
-                    'permissions': '0755',
-                    'owner': 'root:root',
-                    'content': arm_tools_content
-                },
-                {
-                    'path': '/home/{}/.vm_resources.conf'.format(vm_config.user),
-                    'permissions': '0644',
-                    'owner': '{}:{}'.format(vm_config.user, vm_config.user),
-                    'content': '# VM Resource Configuration\nVM_CPUS={}\nVM_MEMORY={}\n'.format(
-                        vm_config.cpus,
-                        vm_config.memory.rstrip('G') + '000' if vm_config.memory.endswith('G') else vm_config.memory
-                    )
-                }
-            ],
+            'write_files': self._build_write_files(vm_config, setup_script, arm_tools_content, ttyd_enabled, ttyd_config),
             'runcmd': [
                 # Create necessary directories
                 'mkdir -p /home/{}/projects /home/{}/.venvs /home/{}/.local/bin'.format(vm_config.user, vm_config.user, vm_config.user),
@@ -139,7 +122,7 @@ class CloudInitGenerator:
                 'fi',
                 # Signal completion
                 'echo "Cloud-init setup completed" > /var/log/cloud-init-complete'
-            ]
+            ] + self._build_ttyd_runcmd(vm_config, ttyd_enabled, ttyd_config)
         }
 
         # Add custom runcmd if provided
@@ -152,6 +135,115 @@ class CloudInitGenerator:
             yaml.dump(cloud_init_data, f, default_flow_style=False)
 
         return output_file
+
+    def _build_write_files(self, vm_config, setup_script: str, arm_tools_content: str,
+                            ttyd_enabled: bool, ttyd_config: dict) -> list:
+        """Build the write_files section for cloud-init"""
+        files = [
+            {
+                'path': '/home/{}/setup_dev_tools.py'.format(vm_config.user),
+                'permissions': '0755',
+                'owner': '{}:{}'.format(vm_config.user, vm_config.user),
+                'content': setup_script
+            },
+            {
+                'path': '/home/{}/tools_to_install.txt'.format(vm_config.user),
+                'permissions': '0644',
+                'owner': '{}:{}'.format(vm_config.user, vm_config.user),
+                'content': '\n'.join(vm_config.tools)
+            },
+            {
+                'path': '/tmp/arm_dev_tools_setup.py',
+                'permissions': '0755',
+                'owner': 'root:root',
+                'content': arm_tools_content
+            },
+            {
+                'path': '/home/{}/.vm_resources.conf'.format(vm_config.user),
+                'permissions': '0644',
+                'owner': '{}:{}'.format(vm_config.user, vm_config.user),
+                'content': '# VM Resource Configuration\nVM_CPUS={}\nVM_MEMORY={}\n'.format(
+                    vm_config.cpus,
+                    vm_config.memory.rstrip('G') + '000' if vm_config.memory.endswith('G') else vm_config.memory
+                )
+            }
+        ]
+
+        # Add ttyd systemd service if enabled
+        if ttyd_enabled:
+            port = 7681
+            shell = '/bin/bash'
+            if ttyd_config:
+                port = ttyd_config.get('port', 7681)
+                shell = ttyd_config.get('shell', '/bin/bash')
+
+            ttyd_service = '''[Unit]
+Description=ttyd - Web Terminal
+After=network.target
+
+[Service]
+Type=simple
+User={user}
+ExecStart=/usr/local/bin/ttyd -p {port} -W {shell}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+'''.format(user=vm_config.user, port=port, shell=shell)
+
+            files.append({
+                'path': '/etc/systemd/system/ttyd.service',
+                'permissions': '0644',
+                'owner': 'root:root',
+                'content': ttyd_service
+            })
+
+            # Add a simple welcome message for ttyd
+            welcome_script = '''#!/bin/bash
+echo ""
+echo "==============================================="
+echo "  Web Terminal - {hostname}"
+echo "==============================================="
+echo ""
+echo "User: {user}"
+echo "Tools installed: {tools}"
+echo ""
+exec bash
+'''.format(
+                hostname=vm_config.hostname or vm_config.name,
+                user=vm_config.user,
+                tools=', '.join(vm_config.tools) if vm_config.tools else 'minimal'
+            )
+
+            files.append({
+                'path': '/home/{}/ttyd-shell.sh'.format(vm_config.user),
+                'permissions': '0755',
+                'owner': '{}:{}'.format(vm_config.user, vm_config.user),
+                'content': welcome_script
+            })
+
+        return files
+
+    def _build_ttyd_runcmd(self, vm_config, ttyd_enabled: bool, ttyd_config: dict) -> list:
+        """Build runcmd entries for ttyd setup"""
+        if not ttyd_enabled:
+            return []
+
+        autostart = True
+        if ttyd_config:
+            autostart = ttyd_config.get('autostart', True)
+
+        commands = []
+        if autostart:
+            commands.extend([
+                # Enable and start ttyd service
+                'systemctl daemon-reload',
+                'systemctl enable ttyd.service',
+                'systemctl start ttyd.service',
+            ])
+
+        return commands
 
     def _get_base_template(self) -> str:
         """Get the base cloud-init template"""

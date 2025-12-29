@@ -30,12 +30,14 @@ def main():
         ("4", "terraform-dev", "Terraform & AWS"),
         ("5", "docker-dev", "Docker only"),
         ("6", "ai-dev", "AI/ML with Claude Code"),
+        ("7", "web-terminal", "Browser-accessible terminal (ttyd)"),
+        ("8", "web-terminal-full", "Full dev env with browser terminal"),
     ]
 
     for num, name, desc in profiles:
-        print(f"  {num}. {name:<15} - {desc}")
+        print(f"  {num}. {name:<20} - {desc}")
 
-    profile_choice = input("\nSelect profile (1-6) [2]: ").strip() or "2"
+    profile_choice = input("\nSelect profile (1-8) [2]: ").strip() or "2"
 
     try:
         profile_idx = int(profile_choice) - 1
@@ -71,7 +73,12 @@ def main():
     try:
         subprocess.run(cmd, check=True)
         print(f"\n✅ VM '{vm_name}' created successfully!")
-        print(f"\n📝 To access your VM, run: orb shell {vm_name}")
+        print(f"\n📝 To access your VM:")
+        print(f"   CLI: orb shell {vm_name}")
+
+        # Show web terminal URL if web-terminal profile was selected
+        if 'web-terminal' in profile:
+            print(f"   Browser: http://{vm_name}.orb.local:7681")
     except subprocess.CalledProcessError:
         print("\n❌ Failed to create VM")
         return 1

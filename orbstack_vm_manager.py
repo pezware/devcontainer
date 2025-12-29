@@ -45,7 +45,7 @@ check_dependencies()
 
 # Now import the modules
 import yaml
-from vm_state_cache import CachedVMStateManager
+from vm_state_cache import CachedVMStateManager, VMStatus
 
 # Add parent directory to path to import the setup script
 sys.path.append(str(Path(__file__).parent.parent))
@@ -75,6 +75,7 @@ class VMConfig:
     hostname: Optional[str] = None
     cloud_init_file: Optional[str] = None
     env_vars: Dict[str, str] = field(default_factory=dict)
+    ttyd: Optional[Dict[str, Any]] = None  # ttyd web terminal configuration
     
     def __post_init__(self):
         # If user is not set, use github_username or fallback to 'ubuntu'
@@ -114,17 +115,6 @@ class VMConfig:
         if not re.match(r'^[a-z][a-z0-9-]{0,62}$', name):
             raise ValueError(f"Invalid VM name format: {name}")
         return name
-
-
-@dataclass
-class VMStatus:
-    """Status information for a VM"""
-    name: str
-    state: str  # running, stopped, creating, error
-    ip_address: Optional[str] = None
-    created_at: Optional[datetime] = None
-    profile: Optional[str] = None
-    error: Optional[str] = None
 
 
 class OrbstackVMManager:
@@ -191,6 +181,8 @@ class OrbstackVMManager:
                 config.disk = profile_data.get('disk', config.disk)
                 config.image = profile_data.get('image', config.image)
                 config.tools = profile_data.get('tools', config.tools)
+                # Get ttyd configuration from profile
+                config.ttyd = profile_data.get('ttyd')
                 # Get GitHub username from profile if not already set
                 if not config.github_username:
                     config.github_username = profile_data.get('github_username')
@@ -241,6 +233,17 @@ class OrbstackVMManager:
             logger.info(f"VM '{config.name}' created successfully")
             if status.ip_address:
                 logger.info(f"IP address: {status.ip_address}")
+
+            # Display web terminal URL if ttyd is configured
+            if 'ttyd' in config.tools:
+                ttyd_port = 7681
+                if config.ttyd:
+                    ttyd_port = config.ttyd.get('port', 7681)
+                if status.ip_address:
+                    logger.info(f"Web Terminal: http://{status.ip_address}:{ttyd_port}")
+                else:
+                    # Use OrbStack hostname pattern
+                    logger.info(f"Web Terminal: http://{config.name}.orb.local:{ttyd_port}")
 
             # Monitor installation progress if tools are being installed
             if config.tools:
@@ -492,6 +495,14 @@ def main():
             print(f"✓ VM '{status.name}' created successfully")
             if status.ip_address:
                 print(f"  IP: {status.ip_address}")
+
+            # Show web terminal URL if ttyd is in the tools
+            if args.tools and 'ttyd' in args.tools:
+                ttyd_port = 7681
+                if status.ip_address:
+                    print(f"  Web Terminal: http://{status.ip_address}:{ttyd_port}")
+                else:
+                    print(f"  Web Terminal: http://{config.name}.orb.local:{ttyd_port}")
 
         elif args.command == 'create-batch':
             # Load batch configuration
