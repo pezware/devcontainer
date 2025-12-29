@@ -31,7 +31,7 @@ help:
 # Setup dependencies
 setup:
 	@echo "📦 Installing dependencies..."
-	@pip3 install --user pyyaml jinja2
+	@pip3 install pyyaml jinja2 rich 2>/dev/null || pip3 install --user pyyaml jinja2 rich
 	@chmod +x *.py
 	@echo "✅ Setup complete"
 
@@ -39,36 +39,39 @@ setup:
 quick: setup
 	@python3 quick_create.py
 
+# Helper to build github-username flag
+GITHUB_FLAG = $(if $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME)),--github-username "$(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))",)
+
 # Create VM with specific profile
 create: setup
 	@if [ -z "$(NAME)" ]; then \
 		echo "❌ Error: NAME is required. Usage: make create NAME=myvm PROFILE=full"; \
 		exit 1; \
 	fi
-	@python3 orbstack_vm_manager.py create --name $(NAME) --profile $(or $(PROFILE),full) --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
+	@python3 orbstack_vm_manager.py create --name $(NAME) --profile $(or $(PROFILE),full) $(GITHUB_FLAG)
 
 # Preset VM creations
 create-full: setup
-	@python3 orbstack_vm_manager.py create --name dev-full-$$(date +%s) --profile full --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
+	@python3 orbstack_vm_manager.py create --name dev-full-$$(date +%s) --profile full $(GITHUB_FLAG)
 
 create-k8s: setup
-	@python3 orbstack_vm_manager.py create --name k8s-dev-$$(date +%s) --profile k8s-dev --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
+	@python3 orbstack_vm_manager.py create --name k8s-dev-$$(date +%s) --profile k8s-dev $(GITHUB_FLAG)
 
 create-minimal: setup
-	@python3 orbstack_vm_manager.py create --name minimal-$$(date +%s) --profile minimal --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
+	@python3 orbstack_vm_manager.py create --name minimal-$$(date +%s) --profile minimal $(GITHUB_FLAG)
 
 create-terraform: setup
-	@python3 orbstack_vm_manager.py create --name tf-dev-$$(date +%s) --profile terraform-dev --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME))
+	@python3 orbstack_vm_manager.py create --name tf-dev-$$(date +%s) --profile terraform-dev $(GITHUB_FLAG)
 
 create-web-terminal: setup
 	@VM_NAME=web-$$(date +%s); \
-	python3 orbstack_vm_manager.py create --name $$VM_NAME --profile web-terminal --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME)); \
+	python3 orbstack_vm_manager.py create --name $$VM_NAME --profile web-terminal $(GITHUB_FLAG); \
 	echo ""; \
 	echo "🌐 Access your web terminal at: http://$$VM_NAME.orb.local:7681"
 
 create-web-terminal-full: setup
 	@VM_NAME=webfull-$$(date +%s); \
-	python3 orbstack_vm_manager.py create --name $$VM_NAME --profile web-terminal-full --github-username $(or $(GITHUB_USER),$(DEFAULT_GITHUB_USERNAME)); \
+	python3 orbstack_vm_manager.py create --name $$VM_NAME --profile web-terminal-full $(GITHUB_FLAG); \
 	echo ""; \
 	echo "🌐 Access your web terminal at: http://$$VM_NAME.orb.local:7681"
 
